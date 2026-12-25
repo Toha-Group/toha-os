@@ -113,7 +113,14 @@ def bat(conn_id: str, on: bool) -> dict:
     if not isinstance(zp, dict):
         zp = ht["zalo_personal"] = {}
     zp[cid] = bool(on)
+    if on:
+        # What Zalo replays from before this moment was sent while recording was off: `may_save` leaves it out.
+        groups = (ht.get("zalo_groups") or {}).get(cid)
+        if isinstance(groups, dict):
+            groups.update(dict.fromkeys(groups, time.time()))
     cfgmod.write_settings(cfg)
+    _try_write_watch_list(cid)
+    _refresh_tools()
     name_task = _TT.get(cid, {}).get("missing_name_task")
     if name_task is not None and not name_task.done():
         name_task.get_loop().call_soon_threadsafe(name_task.cancel)
@@ -123,6 +130,159 @@ def bat(conn_id: str, on: bool) -> dict:
         start()
     wake()
     return {"ok": True, "id": cid, "theo_doi": bool(on)}
+
+
+# ============================================================
+# Chỉ lưu nhóm chủ đã tích (TOHA OS)
+# ============================================================
+# Recording an account means recording the groups its owner ticked, nothing else: no private chat, no other group.
+# Two layers. toha-zalo gets the list in its own config file and drops every other message before it reaches memory or
+# disk (it follows that file live, so ticking needs no new sign-in). `may_save` is the same rule on TOHA's side.
+# A bot on duty is the exception, chosen by putting the bot there: it must read a chat to answer it.
+# With recording off and no bot, the account has no program to start at all (`may_run`, asked by `mcp_store.resolved`
+# for every caller) and the one that is running is closed (`_close_when_off`).
+ZALO_CONFIG = (".zalo-agent-cli", "mcp-config.json")
+BOT_ROI_GIAY = 30       # saving a bot takes it off duty and puts it back: until then nothing it needs is dropped
+_BOT_ROI: Dict[str, float] = {}     # conn_id -> when its bot last left
+
+
+def ticked_groups(conn_id: str) -> Dict[str, float]:
+    """The groups ticked for this account: {thread id: when it was ticked or recording was last switched on}."""
+    try:
+        groups = ((cfgmod.read_settings().get("conversations") or {}).get("zalo_groups") or {}).get(str(conn_id))
+        return {str(g): float(t or 0) for g, t in groups.items()} if isinstance(groups, dict) else {}
+    except (AttributeError, TypeError, ValueError):
+        return {}
+
+
+def set_groups(conn_id: str, ids: List[str]) -> dict:
+    """Replace the ticked groups. Messages already saved stay; an unticked group just gets no new ones."""
+    cid = str(conn_id or "").strip()
+    if not ket_noi_theo_id(cid):
+        return {"ok": False, "error": localefmt.chu("không có kết nối Zalo nào id đó (hoặc đang tắt ở trang Ứng dụng)",
+                                                    "no Zalo connection has that id (or it is turned off on the Apps page)")}
+    old, now = ticked_groups(cid), time.time()
+    cfg = cfgmod.read_settings()
+    ht = cfg.get("conversations")
+    if not isinstance(ht, dict):
+        ht = cfg["conversations"] = {}
+    if not isinstance(ht.get("zalo_groups"), dict):
+        ht["zalo_groups"] = {}
+    ht["zalo_groups"][cid] = {g: old.get(g, now) for g in dict.fromkeys(str(i).strip() for i in ids) if g}
+    cfgmod.write_settings(cfg)
+    _try_write_watch_list(cid)
+    start()
+    wake()
+    return {"ok": True, "id": cid, "nhom": list(ht["zalo_groups"][cid])}
+
+
+async def nhom(conn_id: str) -> dict:
+    """Every group of the account with its tick, for the picker. Asked from Zalo only when the owner opens it."""
+    conn = ket_noi_theo_id(conn_id)
+    if not conn:
+        return {"ok": False, "error": localefmt.chu("không có kết nối Zalo nào id đó (hoặc đang tắt ở trang Ứng dụng)",
+                                                    "no Zalo connection has that id (or it is turned off on the Apps page)")}
+    import zalo_cli
+    ok, data, err = await zalo_cli.run_cli({"home": zalo_cli.home_of(conn)}, ["group", "list"], timeout=60)
+    if not ok:
+        return {"ok": False, "error": mo_ta_loi(err)}
+    chosen = ticked_groups(conn["id"])
+    rows = [{"id": str(g.get("threadId") or ""), "ten": str(g.get("name") or ""),
+             "so_nguoi": int(g.get("memberCount") or 0), "chon": str(g.get("threadId") or "") in chosen}
+            for g in (data if isinstance(data, list) else []) if isinstance(g, dict) and g.get("threadId")]
+    rows.sort(key=lambda r: r["ten"].casefold())
+    # Ticked but not in the list any more (this account left the group): still shown, so it can be unticked.
+    here = {r["id"] for r in rows}
+    rows += [{"id": g, "ten": "", "so_nguoi": 0, "chon": True} for g in chosen if g not in here]
+    return {"ok": True, "nhom": rows, "co_bot": co_bot(conn["id"])}
+
+
+def _bot_can_doc(conn_id: str) -> bool:
+    cid = str(conn_id)
+    return cid in _BOTS or time.time() - _BOT_ROI.get(cid, 0) < BOT_ROI_GIAY
+
+
+def may_run(conn_id: str) -> bool:
+    """May toha-zalo run (stay signed in to Zalo) for this account? Recording is on, or a bot is on duty."""
+    return _bot_can_doc(conn_id) or dang_bat(conn_id)
+
+
+def _refresh_tools() -> None:
+    """The account just got or lost its program: the assistant's tool list is built again on the next turn."""
+    try:
+        import mcp_hub
+        mcp_hub.invalidate_cache()
+    except Exception as e:
+        print(f"[zalo-personal] tool list: {type(e).__name__}: {e}", file=sys.stderr)
+
+
+def saved_groups(conn_id: str) -> Optional[Dict[str, float]]:
+    """What may be read and kept of this account now: None = every chat (a bot needs them), else the ticked groups,
+    empty when recording is off or nothing is ticked."""
+    if _bot_can_doc(conn_id):
+        return None
+    return ticked_groups(conn_id) if dang_bat(conn_id) else {}
+
+
+def may_save(allowed: Optional[Dict[str, float]], ev: dict, replayed: bool = False) -> bool:
+    """May this message go to the inbox? `allowed` from `saved_groups`; `replayed`: Zalo replayed it after a
+    reconnect, so one sent before the group was ticked (or while recording was off) stays out."""
+    if allowed is None:
+        return True
+    since = allowed.get(str(ev.get("external_chat_id") or "")) if ev.get("chat_type") == "group" else None
+    return since is not None and not (replayed and float(ev.get("created_at") or 0) < since)
+
+
+def _write_watch_list(conn_id: str, conn: Optional[dict] = None) -> None:
+    """Tell toha-zalo which chats it may keep. Writes only on a change; the file's other settings stay."""
+    import os
+    conn = conn or ket_noi_theo_id(conn_id)
+    if not conn:
+        return
+    home = str((conn.get("env") or {}).get("HOME") or "") or os.path.expanduser("~")
+    path = os.path.join(home, *ZALO_CONFIG)
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        data = {}
+    data = data if isinstance(data, dict) else {}
+    groups = saved_groups(conn_id)
+    want = ["dm:*", "group:*"] if groups is None else [f"group:{g}" for g in sorted(groups)]
+    if data.get("watchThreads") == want or (not want and "watchThreads" not in data):
+        return      # toha-zalo keeps nothing when it is told nothing
+    data["watchThreads"] = want
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f"{path}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+
+
+def _try_write_watch_list(conn_id: str, conn: Optional[dict] = None) -> None:
+    """Same, for a click: the choice is saved, the inbox already follows it, and the read loop writes the file again
+    before its next read (or closes toha-zalo). There a failure is an error on the account's card."""
+    try:
+        _write_watch_list(conn_id, conn)
+    except OSError as e:
+        print(f"[zalo-personal {conn_id}] watch list not written: {e}", file=sys.stderr)
+
+
+async def _close_when_off(conns: List[dict]) -> bool:
+    """Close toha-zalo of every account that is off. True when one is mid-call and must be tried again."""
+    import mcp_client
+    retry = False
+    for conn in conns:
+        cid = conn["id"]
+        if saved_groups(cid) == {}:
+            _try_write_watch_list(cid, conn)
+        if may_run(cid):
+            continue
+        if mcp_client.pool.dang_ban_theo_key(cid):
+            retry = True
+        elif await mcp_client.pool.close_now(cid):
+            _refresh_tools()
+    return retry
 
 
 # ============================================================
@@ -155,7 +315,7 @@ def tai_khoan() -> List[dict]:
         tt = _TT.get(c["id"]) or {}
         out.append({
             "id": c["id"], "label": c.get("label") or "Zalo", "channel": KENH,
-            "theo_doi": bool(cfg.get(c["id"])),
+            "theo_doi": bool(cfg.get(c["id"])), "so_nhom": len(ticked_groups(c["id"])),
             "lan_cuoi": tt.get("lan_cuoi") or 0, "loi": tt.get("loi") or "",
             "so_tin": int(tt.get("so_tin") or 0),
             # True: toha-zalo tells TOHA when a message arrives, so "last read" is not a heartbeat any more.
@@ -169,6 +329,9 @@ def tai_khoan() -> List[dict]:
 # ============================================================
 async def _goi(conn: dict, tool: str, args: dict) -> Any:
     import mcp_client
+    if conn.get("command") == "" and not may_run(conn.get("id") or ""):
+        raise RuntimeError(localefmt.chu("tài khoản Zalo này đang tắt, bật Ghi hội thoại ở thẻ kênh rồi thử lại",
+                                         "this Zalo account is off, turn on Record conversations on its card and try again"))
     spec = mcp_client._conn_spec(conn)
     raw = await mcp_client.pool.call_tool(spec, tool, args or {})
     if isinstance(raw, str) and raw.startswith("ERROR:"):
@@ -693,6 +856,9 @@ async def nhap_lich_su(conn_id: str, ngay: int = NHAP_NGAY) -> dict:
     if not conn:
         return {"ok": False, "loi": localefmt.chu("Tài khoản Zalo này không còn ở trang Ứng dụng (hoặc đang tắt).",
                                                    "This Zalo account is no longer on the Apps page (or is off).")}
+    if saved_groups(cid) == {}:
+        return {"ok": False, "loi": localefmt.chu("Bật Ghi hội thoại và chọn ít nhất một nhóm trước đã.",
+                                                   "Turn on Record conversations and choose at least one group first.")}
     if cid in _DANG_NHAP:
         return {"ok": False, "loi": localefmt.chu("Đang nhập tin cũ cho tài khoản này, chờ chút rồi xem lại Hộp thư.",
                                                    "Old messages are already being imported for this account.")}
@@ -726,9 +892,10 @@ async def nhap_lich_su(conn_id: str, ngay: int = NHAP_NGAY) -> dict:
             return {"ok": True, "so_tin": 0, "so_cuoc_chat": 0, "het_tran": False}
         ten = await _nap_ten(conn, {})
         theo_chat: Dict[str, List[dict]] = {}
+        allowed = saved_groups(cid)
         for m in tin:
             ev = chuan_hoa_tin(conn, m, ten)
-            if ev and ev.get("external_message_id"):
+            if ev and ev.get("external_message_id") and may_save(allowed, ev):
                 ev["metadata"] = dict(ev.get("metadata") or {}, lich_su=True)
                 theo_chat.setdefault(ev["external_chat_id"], []).append(ev)
         so_tin = so_chat = 0
@@ -915,11 +1082,12 @@ def catch_up(conn: dict, messages: List[dict], now: Optional[float] = None) -> i
     names = tt.get("ten") or {}
     oldest = now - RECONCILE_WINDOW
     by_chat: Dict[str, List[tuple]] = {}
+    allowed = saved_groups(cid)
     for m in messages:
         if not isinstance(m, dict) or not _is_dm(m, names):
             continue
         ev = chuan_hoa_tin(conn, m, names)
-        if not ev or not ev.get("external_message_id") or ev["chat_type"] != "private":
+        if not ev or not ev.get("external_message_id") or ev["chat_type"] != "private" or not may_save(allowed, ev):
             continue
         if float(ev.get("created_at") or 0) < oldest or not _live_feed_keeps(ev):
             continue
@@ -1207,9 +1375,10 @@ def _ghi_lo(conn: dict, tin: list, ten: dict) -> tuple:
     """Ghi một lô tin vào kho và giao tin khách mới cho bot. Trả (số tin mới, số tin trùng)."""
     moi = trung = 0
     xin_vao: Dict[str, dict] = {}
+    allowed = saved_groups(conn["id"])
     for m in tin:
         ev = chuan_hoa_tin(conn, m, ten)
-        if not ev:
+        if not ev or not may_save(allowed, ev, replayed=bool(m.get("recovered"))):
             continue
         if ev["sender_type"] == "system":
             # Neither a customer turn nor a manual reply from the owner's phone.
@@ -1404,14 +1573,20 @@ def mo_ta_loi(raw: str, cap: int = 300) -> str:
 
 async def _vong() -> None:
     print("[zalo-personal] vòng đọc bắt đầu", file=sys.stderr)
+    try:        # TOHA may have stopped between a bot leaving and its account's list being narrowed again
+        for conn in _ket_noi():
+            _try_write_watch_list(conn["id"], conn)
+    except Exception as e:
+        print(f"[zalo-personal] watch lists: {type(e).__name__}: {e}", file=sys.stderr)
     while not _stop:
         if _WAKE is not None:
             _WAKE.clear()       # before the pass: whatever calls wake() from here on is seen by the next sleep
         try:
             cfg = _cau_hinh()
             # Có bot trực thì đọc dù công tắc Ghi hội thoại tắt: bot không đọc thì không trả lời được.
-            bat_ids = {k for k, v in cfg.items() if v} | set(_BOTS)
-            conns = _ket_noi() if bat_ids else []
+            bat_ids = {k for k in set(cfg) | set(_BOTS) | set(_BOT_ROI) if saved_groups(k) != {}}
+            conns = _ket_noi()
+            close_again = await _close_when_off(conns)
             wait = _loop_wait([], set())        # the answer if this pass dies half way: nothing to read, sleep till woken
             if bat_ids:
                 for conn in conns:
@@ -1434,6 +1609,7 @@ async def _vong() -> None:
                         tt["doc_toi"] = luc + min(NHIP, _nhip_cua(conn["id"])) * 0.9
                         continue
                     try:
+                        _write_watch_list(conn["id"], conn)      # before the read: the read is what starts toha-zalo
                         await doc_mot_lan(conn)
                     except asyncio.CancelledError:
                         raise
@@ -1456,6 +1632,11 @@ async def _vong() -> None:
                     # within one tick (`push_active` is false then, and the read restarts toha-zalo).
                     tt["doc_toi"] = 0 if zalo_push.pending(conn["id"]) else luc + min(NHIP, _nhip_cua(conn["id"])) * 0.9
             wait = _loop_wait(conns, bat_ids)
+            for left in [BOT_ROI_GIAY - (time.time() - t) for k, t in _BOT_ROI.items() if k not in _BOTS]:
+                if left > 0:
+                    wait = min(left + 0.1, wait if wait is not None else left + 0.1)
+            if close_again:
+                wait = min(NHIP_NHANH, wait if wait is not None else NHIP_NHANH)
         except asyncio.CancelledError:
             raise
         except Exception as e:
@@ -2140,7 +2321,10 @@ def quoted_file(conn_id: str, thread: str, md: dict) -> list:
 
 
 def dang_ky_bot(conn_id: str, tb: Any) -> None:
+    was_off = not may_run(conn_id)
     _BOTS[str(conn_id)] = tb
+    if was_off:
+        _refresh_tools()
     _TT.setdefault(str(conn_id), {})["bot_since"] = time.time()
     wake()
     start()
@@ -2149,7 +2333,8 @@ def dang_ky_bot(conn_id: str, tb: Any) -> None:
 def huy_dang_ky_bot(conn_id: str, tb: Any = None) -> None:
     cid = str(conn_id)
     if tb is None or _BOTS.get(cid) is tb:
-        _BOTS.pop(cid, None)
+        if _BOTS.pop(cid, None) is not None:
+            _BOT_ROI[cid] = time.time()
         _TT.get(cid, {}).pop("replay", None)
         _TT.get(cid, {}).pop("bot_since", None)
         # KHÔNG xoá tin đang gom ở đây: lưu cài đặt bot cũng đi qua đây (start_bot -> stop_bot rồi

@@ -420,7 +420,8 @@ button.ib-post-go { border: 0; background: none; border-radius: 10px; cursor: po
 .kn-infobox .kn-card .ht-acc-nl span { padding: 1px 8px; }
 .kn-infobox .kn-card .ht-acc-acts { gap: 6px; margin-top: 4px; }
 .kn-infobox .kn-card .ht-acc-acts .s-btn-ghost { height: 32px; font-size: 13px; padding: 0 10px; border-radius: 9px; }
-.kn-infobox .kn-card .ht-switch { font-size: 13px; }
+.kn-infobox .kn-card .ht-switch { font-size: 13px; display: inline-flex; margin: 0 auto 0 0; }  /* .ht-form label is a block */
+.kn-infobox .kn-card .ht-switch input { width: 18px; height: 18px; }
 .kn-wrap .kn-ch { padding: 12px 0 0; }
 .kn-wrap .kn-chh { padding: 0 14px; gap: 10px; }
 .kn-wrap .kn-chh b { font-size: 15px; }

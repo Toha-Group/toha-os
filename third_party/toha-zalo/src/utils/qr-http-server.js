@@ -110,7 +110,8 @@ setInterval(async()=>{
 
     function tryListen() {
         const p = tryPorts[currentPortIdx];
-        server.listen(p, "0.0.0.0");
+        // This machine only: whoever sees the picture can put their own account behind the connection.
+        server.listen(p, "127.0.0.1");
     }
 
     server.on("listening", async () => {
@@ -131,8 +132,7 @@ setInterval(async()=>{
             );
         } else {
             info(`QR available at: http://localhost:${actualPort}/qr`);
-            info(`On VPS, open: http://<your-server-ip>:${actualPort}/qr`);
-            info(`If firewall blocks, run: sudo ufw allow ${actualPort}/tcp`);
+            info(`On a VPS, open a tunnel first: ssh -L ${actualPort}:localhost:${actualPort} user@vps`);
             info(`Or copy QR file: scp user@vps:~/.zalo-agent-cli/qr.png ./qr.png`);
         }
     });
@@ -150,6 +150,7 @@ setInterval(async()=>{
     tryListen();
 
     return {
+        server,
         url: `http://localhost:${port}/qr`,
         close: () => {
             try {

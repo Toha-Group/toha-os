@@ -174,7 +174,7 @@ Zalo cá nhân (`kind: account`) không bị lọc: nó là một kết nối �
 
 **Xoá một tài khoản:** bấm **Xoá**. Nếu đang có bot trực nó, TOHA nói rõ bot nào, ở brain nào, rồi hỏi một câu duy nhất: gỡ khỏi bot đó rồi xoá luôn? Đồng ý là xong trong một lần, không phải đổi brain rồi đi tìm bot để tự gỡ. Bot vẫn còn và vẫn trực các tài khoản khác của nó. Nếu đó là tài khoản **duy nhất** của bot thì TOHA nói trước, và sau khi xoá sẽ tắt bot đó đi (bản ghi bot vẫn còn, gắn tài khoản khác vào là bật lại được). Hội thoại đã ghi vẫn nằm nguyên trong hộp thư.
 
-**Tài khoản của chính bạn** (Zalo cá nhân) đến từ trang **Ứng dụng** (quét QR ở Zalo Agent MCP) và hiện ở đây với công tắc **Ghi hội thoại**. Bật lên là TOHA đọc tin mới mỗi 20 giây qua MCP và đổ vào hộp thư. Ba điều về kênh này, nói thẳng:
+**Tài khoản của chính bạn** (Zalo cá nhân) đến từ trang **Ứng dụng** (quét QR ở Zalo Agent MCP) và hiện ở đây với công tắc **Ghi hội thoại**. Bật lên rồi tích nhóm cần lưu ở **Chọn nhóm**: TOHA chỉ đưa tin của các nhóm đó vào hộp thư, không lưu chat riêng (tài khoản có bot trực thì đọc mọi cuộc chat, xem [Zalo](12-zalo.md#chọn-nhóm-được-lưu)). Ba điều về kênh này, nói thẳng:
 
 - **Mặc định tắt.** Bật là giữ phiên Zalo của bạn sống liên tục qua API không chính thức, tức tài khoản đăng nhập 24/7 trên máy chạy TOHA. Đó là lựa chọn của bạn, không phải của TOHA. Nên dùng tài khoản phụ.
 - **Chỉ lưu từ lúc bật.** Không kéo lịch sử cũ. Tin do chính bạn (hay nhân viên dùng chung nick) gửi từ điện thoại hiện là tin "Bạn". Với Zalo cá nhân điều này cần TOHA 0.108.0 trở lên: các bản trước dùng toha-zalo 1.2.0, bản đó bỏ mọi tin của chính tài khoản khỏi luồng tin mới nên tin bạn nhắn tay không bao giờ vào Hộp thư.

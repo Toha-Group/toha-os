@@ -16,7 +16,7 @@ import { HEARTBEAT_MS, SyncLog } from "../mcp/sync-log.js";
 import { reconnectDelay } from "../mcp/reconnect.js";
 import { guardHandler, listenerErrorLogger, replayFeedFrom } from "../mcp/replay-feed.js";
 import { ThreadFilter } from "../mcp/thread-filter.js";
-import { loadMCPConfig, parseDuration } from "../mcp/mcp-config.js";
+import { loadMCPConfig, parseDuration, watchThreadsFollower } from "../mcp/mcp-config.js";
 import { normalizeMessage, toHistoryMessage } from "../mcp/message-normalize.js";
 import { normalizeReaction } from "../mcp/reactions.js";
 import { createMCPServer, SERVER_VERSION } from "../mcp/mcp-server.js";
@@ -65,13 +65,14 @@ export function registerMCPCommands(program) {
             const maxAge = parseDuration(config.limits?.bufferMaxAge ?? "2h");
             const maxSize = config.limits?.bufferMaxSize ?? 500;
             const buffer = new MessageBuffer(maxSize, maxAge);
-            const filter = new ThreadFilter(config);
+            const filter = new ThreadFilter(config, watchThreadsFollower());
 
             // History store — seeded from old-message backfill at (re)connect, grows with live messages.
             // Kept on disk since 1.5.0, so a restart (a TOHA update) no longer wipes it.
             const historyStore = new HistoryStore(config.limits?.historyMaxPerThread ?? 2000, {
                 filePath: join(CONFIG_DIR, "history.jsonl"),
                 keepDays: config.limits?.historyKeepDays ?? 30,
+                accept: (threadId, threadType) => filter.shouldWatch(threadId, threadType),
             });
             // When the live connection was down, so a read can say "may be incomplete" (1.5.0).
             const syncLog = new SyncLog(join(CONFIG_DIR, "sync-state.json"));
@@ -436,8 +437,8 @@ export function registerMCPCommands(program) {
                             return;
                         }
                         if (!records.length) return;
-                        joinLog.add(records);
                         if (!filter.shouldWatch(records[0].groupId, "group")) return;
+                        joinLog.add(records);
                         for (const rec of records) {
                             buffer.push(rec.groupId, joinToBufferMessage(rec));
                         }

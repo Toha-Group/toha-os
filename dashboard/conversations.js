@@ -3730,9 +3730,11 @@
         '<div class="ht-acc-meta">' + botDong + '</div>' +
         '<div class="ht-acc-meta">' + so + lanCuoi + '</div>' +
         (chips.length ? '<div class="ht-acc-nl">' + chips.map(function (x) { return '<span>' + x + '</span>'; }).join("") + '</div>' : "") +
-        loi +
+        loi + (nl.chon_nhom ? '<div class="ht-acc-ghi">' + esc(savingLine(a)) + '</div>' : "") +
         '<div class="ht-acc-acts">' +
           congTac +
+          (nl.chon_nhom
+            ? '<button type="button" class="s-btn-ghost ht-acc-nhom">' + ic("users") + ' ' + esc(window.t("ht.chon_nhom")) + '</button>' : "") +
           // 0.174.0: nhập tin cũ (Zalo cá nhân giữ khoảng 2 tuần). Chủ bấm mới chạy; tin cũ không vào bot, không tính chưa đọc.
           (nl.nhap_lich_su && a.kind === "account"
             ? '<button type="button" class="s-btn-ghost ht-acc-nhap-cu">' + ic("history") + ' ' + esc(window.t("ht.nhap_cu")) + '</button>' : "") +
@@ -3761,11 +3763,19 @@
       try {
         await api("/channels/accounts/" + encodeURIComponent(a.id) + "/watch",
                   { method: "POST", body: fd({ on: cb.checked ? "1" : "0", channel: a.channel }) });
+        a.watch = cb.checked;
       } catch (e) { alert(window.t("ht.loi_doi") + " " + e.message); cb.checked = !cb.checked; }
       cb.disabled = false;
       _dauVetTK = "";
       taiTK(true);
+      paintSaving();
+      // Bật ghi mà chưa tích nhóm nào thì app chưa lưu gì: mở luôn danh sách để chọn.
+      if (cb.checked && nl.chon_nhom && !a.so_nhom && !a.bot_enabled) openGroupPicker(a, paintSaving);
     };
+    // Thẻ trong hộp "Thông tin" không được vẽ lại sau khi đổi, nên câu trạng thái tự sửa tại chỗ.
+    function paintSaving() { var g = c.querySelector(".ht-acc-ghi"); if (g) g.textContent = savingLine(a); }
+    var groupsBtn = c.querySelector(".ht-acc-nhom");
+    if (groupsBtn) groupsBtn.onclick = function () { openGroupPicker(a, paintSaving); };
     var nhapCu = c.querySelector(".ht-acc-nhap-cu");
     if (nhapCu) nhapCu.onclick = function () { nhapTinCu(a, nhapCu); };
     var sua = c.querySelector(".ht-acc-sua");
@@ -3775,6 +3785,66 @@
     var xoa = c.querySelector(".ht-acc-xoa");
     if (xoa) xoa.onclick = function () { xoaTK(a); };
     return c;
+  }
+
+  // Tài khoản này đang được lưu những gì, nói bằng một câu (kênh có `chon_nhom`).
+  function savingLine(a) {
+    if (a.bot_enabled) return window.t("ht.ghi_co_bot");
+    if (!a.watch) return window.t("ht.ghi_tat");
+    return a.so_nhom ? window.t("ht.ghi_n_nhom", { count: a.so_nhom }) : window.t("ht.ghi_chua_chon");
+  }
+
+  // Danh sách nhóm của tài khoản, tích nhóm nào thì nhóm đó được lưu. Lưu là thay cả danh sách.
+  async function openGroupPicker(a, xong) {
+    var url = "/channels/accounts/" + encodeURIComponent(a.id) + "/groups";
+    var box = el('<div class="ht-modal"><div class="ht-form ht-nhom">' +
+      '<h3>' + esc(window.t("ht.chon_nhom")) + ' - ' + esc(a.label) + '</h3>' +
+      '<p class="ht-intro">' + esc(window.t("ht.chon_nhom_hd")) + '</p>' +
+      (a.bot_enabled ? '<p class="ht-intro ht-warn">' + esc(window.t("ht.ghi_co_bot")) + '</p>' : "") +
+      '<input type="search" class="ht-nhom-tim" placeholder="' + esc(window.t("ht.tim_nhom")) + '" aria-label="' +
+        esc(window.t("ht.tim_nhom")) + '" hidden>' +
+      '<div class="ht-nhom-ds" role="status">' + esc(window.t("ht.dang_tai_nhom")) + '</div>' +
+      '<div class="ht-form-acts">' +
+        '<span class="ht-nhom-dem"></span>' +
+        '<button class="s-btn-ghost ht-close" type="button">' + esc(window.t("common.cancel")) + '</button>' +
+        '<button class="s-btn ht-save" type="button" disabled>' + esc(window.t("common.save")) + '</button>' +
+      '</div></div></div>');
+    document.body.appendChild(box);
+    var ds = box.querySelector(".ht-nhom-ds"), luu = box.querySelector(".ht-save"), tim = box.querySelector(".ht-nhom-tim");
+    var dong = function () { if (box.parentNode) box.parentNode.removeChild(box); };
+    box.onmousedown = function (e) { if (e.target === box) dong(); };
+    box.querySelector(".ht-close").onclick = dong;
+    var groups;
+    try { groups = (await api(url + "?channel=" + encodeURIComponent(a.channel))).nhom || []; }
+    catch (e) { ds.textContent = window.t("ht.loi_tai_nhom") + " " + e.message; return; }
+    if (!groups.length) { ds.textContent = window.t("ht.khong_co_nhom"); return; }
+    ds.removeAttribute("role");
+    ds.innerHTML = groups.map(function (n) {
+      return '<label class="ht-nhom-1"><input type="checkbox" value="' + esc(n.id) + '"' + (n.chon ? " checked" : "") + '>' +
+        '<span>' + esc(n.ten || window.t("ht.nhom_da_roi")) + '</span>' +
+        (n.so_nguoi ? '<small>' + esc(window.t("ht.n_nguoi", { count: n.so_nguoi })) + '</small>' : "") + '</label>';
+    }).join("");
+    var o = Array.prototype.slice.call(ds.querySelectorAll("input"));
+    var tickedIds = function () { return o.filter(function (x) { return x.checked; }).map(function (x) { return x.value; }); };
+    var dem = function () { box.querySelector(".ht-nhom-dem").textContent = window.t("ht.da_chon_nhom", { chon: tickedIds().length, tong: o.length }); };
+    ds.onchange = dem;
+    dem();
+    tim.hidden = groups.length < 8;
+    tim.oninput = function () {
+      var q = tim.value.trim().toLowerCase();
+      o.forEach(function (x, i) { x.parentNode.hidden = !!q && (groups[i].ten || "").toLowerCase().indexOf(q) < 0; });
+    };
+    luu.disabled = false;
+    luu.onclick = async function () {
+      luu.disabled = true;
+      try { await api(url, { method: "POST", body: fd({ channel: a.channel, ids: tickedIds().join(",") }) }); }
+      catch (e) { alert(window.t("ht.loi_doi") + " " + e.message); luu.disabled = false; return; }
+      a.so_nhom = tickedIds().length;
+      if (xong) xong();
+      dong();
+      _dauVetTK = "";
+      taiTK(true);
+    };
   }
 
   // Xoá một tài khoản kênh. Dùng chung cho nút trên thẻ (kênh chưa có bot) và nút trong bảng sửa kênh (mở từ chip trên thẻ bot).

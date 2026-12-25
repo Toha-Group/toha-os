@@ -40,6 +40,7 @@ import plugins_host  # noqa: E402
 import zalo_personal_channel as zc  # noqa: E402
 import zalo_sent_ledger as ledger  # noqa: E402
 from routes.conversations import owner_reply  # noqa: E402
+zc.saved_groups = lambda conn_id: None  # every chat passes here: test_zalo_chon_nhom.py checks the ticked groups
 
 _fails = []
 

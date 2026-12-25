@@ -33,6 +33,7 @@ import zalo_cli  # noqa: E402
 import zalo_friend_intake as fi  # noqa: E402
 import zalo_personal_channel as zc  # noqa: E402
 from channels import zalo_personal as zp  # noqa: E402
+zc.saved_groups = lambda conn_id: None  # every chat passes here: test_zalo_chon_nhom.py checks the ticked groups
 
 _fails = []
 
@@ -44,6 +45,7 @@ def check(name, cond, them=""):
 
 
 CONN = {"id": "zalo-1", "label": "Toán Thầy Thành", "connector_id": "zalo", "env": {"HOME": "/state/zalo-a"}}
+zc._write_watch_list = lambda *a: None      # that HOME does not exist here
 CLI = []            # every CLI call: (command, positionals, home, timeout)
 LUOT = []           # every bot turn (text, meta)
 GUI = []

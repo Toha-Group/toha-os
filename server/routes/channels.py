@@ -10,6 +10,8 @@ một kiểu, Zalo cá nhân một kiểu); trang Chatbot hỏi `/chatbots` đ�
     POST /channels/accounts/{id}/update đổi nhãn / token
     POST /channels/accounts/{id}/rotate-key  new key for a channel whose key TOHA generates (internal API, 0.459.0)
     POST /channels/accounts/{id}/watch  bật/tắt ghi vào hộp thư (kênh kind=account)
+    GET  /channels/accounts/{id}/groups  các nhóm của tài khoản, nhóm nào đang được ghi
+    POST /channels/accounts/{id}/groups  thay danh sách nhóm được ghi
     POST /channels/accounts/{id}/delete xoá tài khoản token (từ chối khi còn bot trực)
     POST /channels/accounts/{id}/bot    đổi bot trực tài khoản này (Chatbot v5, tab Kênh)
     POST /channels/no-bot               đánh dấu "Không cần bot" cho một tài khoản (Chatbot v5)
@@ -164,7 +166,8 @@ def _tai_khoan_thong_nhat(brain: str = "") -> list:
                 # Bot đang trực tài khoản này (từ 0.64.80 Zalo cá nhân cũng gắn được bot). Có bot
                 # bật thì vòng đọc chạy dù công tắc Ghi hội thoại tắt, nên "đang chạy" phải tính cả.
                 b = bot_cua.get(a["id"]) or {}
-                theo_doi = bool(a.get("theo_doi")) or bool(b.get("enabled"))
+                # A channel with a group list records nothing until a group is ticked.
+                theo_doi = (bool(a.get("theo_doi")) and a.get("so_nhom") != 0) or bool(b.get("enabled"))
                 out.append({
                     "id": a["id"], "account_key": key, "kind": "account",
                     "channel": s.id, "channel_label": s.nhan, "logo": s.logo, "mau": s.mau,
@@ -177,7 +180,7 @@ def _tai_khoan_thong_nhat(brain: str = "") -> list:
                     "brain": owners.get(key) or b.get("brain") or "",
                     "state": ("error" if a.get("loi") else "running" if theo_doi else "off"),
                     "loi": a.get("loi") or "", "lan_cuoi": a.get("lan_cuoi") or 0,
-                    "watch": bool(a.get("theo_doi")), "ghi": theo_doi,
+                    "watch": bool(a.get("theo_doi")), "ghi": theo_doi, "so_nhom": a.get("so_nhom"),
                     "so_hoi_thoai": int(tk.get("so_hoi_thoai") or 0),
                     "chua_doc": int(tk.get("chua_doc") or 0),
                     "nang_luc": nl, "xoa_duoc": False, "sua_duoc": False,
@@ -361,6 +364,28 @@ def register(app, deps: ChannelsDeps):
                                        "A bot account writes to the inbox while its bot is on; it has no separate switch."))
         return _404(localefmt.chu("không có tài khoản kênh nào id đó (hoặc đang tắt ở trang Ứng dụng)",
                                   "no channel account with that id (or it is off on the Apps page)"))
+
+    def _group_channel(channel: str):
+        s = next((s for s in channels.danh_sach() if s.id == str(channel or "").strip().lower()), None)
+        return channels.module(s.id) if s and s.nang_luc.get("chon_nhom") else None
+
+    @router.get("/channels/accounts/{account_id}/groups")
+    async def channels_account_groups(account_id: str, channel: str = ""):
+        """Các nhóm của tài khoản và nhóm nào được ghi. Hỏi nền tảng mỗi lần chủ mở danh sách."""
+        m = _group_channel(channel)
+        if not m:
+            return _404(localefmt.chu("kênh này không chọn được nhóm", "this channel has no group list"))
+        r = await m.nhom(account_id)
+        return r if r.get("ok") else _400(r.get("error") or "")
+
+    @router.post("/channels/accounts/{account_id}/groups")
+    async def channels_account_set_groups(account_id: str, channel: str = Form(""), ids: str = Form("")):
+        """Thay cả danh sách nhóm được ghi. `ids` là các id cách nhau bằng dấu phẩy, rỗng = không ghi nhóm nào."""
+        m = _group_channel(channel)
+        if not m:
+            return _404(localefmt.chu("kênh này không chọn được nhóm", "this channel has no group list"))
+        r = m.set_groups(account_id, ids.split(","))
+        return r if r.get("ok") else _400(r.get("error") or "")
 
     @router.post("/channels/accounts/{account_id}/import-history")
     async def channels_account_import_history(account_id: str, channel: str = Form("")):

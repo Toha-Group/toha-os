@@ -47,10 +47,27 @@ Nút **Hướng dẫn trên GitHub** trong thẻ Zalo luôn mở trang tài li�
 
 <https://git.tohaos.invalid/toha-os/blob/docs/12-zalo.md>
 
+## Chọn nhóm được lưu
+
+Quét QR xong, TOHA **chưa lưu tin nào**. Trên thẻ tài khoản Zalo (trang Chatbot, thẻ Bot, mục Kênh chưa có bot):
+
+1. Bật **Ghi hội thoại**. Danh sách nhóm tự mở ra.
+2. Tích những nhóm muốn lưu rồi bấm **Lưu**. Muốn đổi sau này thì bấm **Chọn nhóm**.
+
+- Chỉ tin của nhóm đã tích được lưu, tính từ lúc tích. Nhóm khác và **mọi chat riêng** không được lưu ở đâu cả, kể cả trong nhật ký riêng của toha-zalo.
+- Bỏ tích thì ngừng lưu tin mới; tin đã lưu vẫn còn trong Hộp thư.
+- Với nhóm đã tích, nhật ký riêng của toha-zalo có thể giữ cả vài tin cũ hơn mà Zalo gửi lại khi kết nối. Chúng chỉ vào Hộp thư khi bạn bấm **Nhập tin cũ**.
+- Tắt **Ghi hội thoại** là dừng hẳn: tiến trình toha-zalo của tài khoản đó được đóng và không chỗ nào trong TOHA tự mở lại. Tin gửi trong lúc tắt không được lấy lại khi bật lên. Trong lúc tắt, trợ lý cũng không có các tool MCP của tài khoản này.
+- Muốn trợ lý dùng Zalo mà không lưu tin: bật **Ghi hội thoại** và không tích nhóm nào.
+- **Ngoại lệ: tài khoản có bot trực.** Bot phải đọc thì mới trả lời được, nên TOHA đọc và lưu mọi cuộc chat của tài khoản đó, kể cả chat riêng.
+
+Trang quét QR chỉ mở được trên chính máy chạy TOHA; máy khác cùng mạng không vào được.
+
 ## Nhập tin cũ vào Hộp thư (từ 0.174.0)
 
 Mới đăng nhập Zalo vào TOHA thì Hộp thư chỉ có tin từ lúc bật **Ghi hội thoại** trở đi. Muốn có cả tin cũ, bấm **Nhập tin cũ** trên thẻ tài khoản Zalo ở trang Chatbot, thẻ Bot, mục Kênh chưa có bot. Zalo đã gắn bot thì bấm vào ô Zalo trên thẻ bot đó.
 
+- Tài khoản chưa có bot trực thì chỉ lấy tin của **các nhóm đã tích**.
 - TOHA lấy các tin toha-zalo tự kéo về mỗi lần kết nối: khoảng **2 tuần** gần nhất, vì Zalo không cho lấy xa hơn. Tối đa 5.000 tin mỗi lần.
 - Cuộc chat **chưa có tin** thì nhập hết. Cuộc chat **đã có tin** thì chỉ thêm các tin **cũ hơn tin đầu tiên** của nó, xếp lên trên cùng đúng thứ tự thời gian (trước bản này cuộc chat đã có tin bị bỏ qua hẳn).
 - Bot **không trả lời** các tin này, chúng **không tính là chưa đọc**, và nhóm vẫn chỉ giữ 1.000 tin gần nhất như thường lệ.

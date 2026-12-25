@@ -11,6 +11,7 @@ os.environ["TOHA_STATE_DIR"] = tempfile.mkdtemp()
 import conversations as store
 import localefmt
 import zalo_personal_channel as channel
+channel.saved_groups = lambda conn_id: None  # every chat passes here: test_zalo_chon_nhom.py checks the ticked groups
 
 ACCOUNT = {"id": "z1"}
 BODY = [{"type": 3, "actionType": 1, "uidFrom": "123456789012345", "uidTo": "987654321012345",

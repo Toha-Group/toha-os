@@ -33,6 +33,8 @@
  "cs.tfa_s1": "content: 2FA setup step after pressing Turn on",
  "cs.tfa_saved_note": "status: shown after enabling 2FA",
  "fresh.stuck_sub": "status: banner after reload did not fix stale files",
+ "ht.chon_nhom_hd": "content: says what ticking saves, inside the picker the owner just opened",
+ "ht.ghi_tat": "status: what is being saved for this account right now",
  "ht.xn_nhap_cu": "confirm: confirm() before importing old messages",
  "kanban.confirm_grant": "confirm: grant full permission",
  "lenh.cp_nothread": "status: chat reply to /compact",

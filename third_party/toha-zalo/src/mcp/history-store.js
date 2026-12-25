@@ -26,8 +26,13 @@ export class HistoryStore {
      *   from every read tool. null keeps the old in-memory behaviour (tests).
      * @param {number} [opts.keepDays] - Drop messages older than this when loading or compacting
      * @param {() => number} [opts.now] - clock, for tests
+     * @param {(threadId: string, threadType: string) => boolean} [opts.accept] - which chats may be kept at all; a
+     *   message of any other chat reaches neither memory nor the file
      */
-    constructor(maxPerThread = 2000, { filePath = null, keepDays = DEFAULT_KEEP_DAYS, now = () => Date.now() } = {}) {
+    constructor(
+        maxPerThread = 2000,
+        { filePath = null, keepDays = DEFAULT_KEEP_DAYS, now = () => Date.now(), accept = () => true } = {},
+    ) {
         /** @type {Map<string, Array>} threadId → messages sorted ascending by timestamp */
         this._threads = new Map();
         this._maxPerThread = maxPerThread;
@@ -36,7 +41,9 @@ export class HistoryStore {
         this._now = now;
         this._lines = 0; // lines in the file, for compaction
         this._persist = false;
+        this._accept = () => true; // what is already on disk was accepted when it was written
         this._load();
+        this._accept = accept;
         this._persist = !!filePath;
     }
 
@@ -111,7 +118,9 @@ export class HistoryStore {
      * @returns {number} Count of newly added (non-duplicate) messages
      */
     ingest(threadId, messages) {
-        if (!threadId || !Array.isArray(messages) || messages.length === 0) return 0;
+        if (!threadId || !Array.isArray(messages)) return 0;
+        messages = messages.filter((m) => m && this._accept(threadId, m.threadType));
+        if (messages.length === 0) return 0;
 
         let list = this._threads.get(threadId);
         if (!list) {

@@ -65,6 +65,16 @@ def bat(account_id: str, on: bool) -> dict:
     return zalo_personal_channel.bat(account_id, on)
 
 
+async def nhom(account_id: str) -> dict:
+    import zalo_personal_channel
+    return await zalo_personal_channel.nhom(account_id)
+
+
+def set_groups(account_id: str, ids: list) -> dict:
+    import zalo_personal_channel
+    return zalo_personal_channel.set_groups(account_id, ids)
+
+
 async def nhap_lich_su(account_id: str) -> dict:
     """Nhập tin cũ (khoảng 2 tuần toha-zalo giữ được) vào Hộp thư, xem `zalo_personal_channel.nhap_lich_su`."""
     import zalo_personal_channel

@@ -34,6 +34,7 @@ import conversations  # noqa: E402
 import chatbot_runtime  # noqa: E402
 import chatbot_store  # noqa: E402
 import zalo_personal_channel as zp  # noqa: E402
+zp.saved_groups = lambda conn_id: None  # every chat passes here: test_zalo_chon_nhom.py checks the ticked groups
 
 _fails = []
 

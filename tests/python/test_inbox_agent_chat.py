@@ -64,6 +64,7 @@ import sessions  # noqa: E402
 import zalo_personal_channel as zc  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 import main  # noqa: E402
+zc.saved_groups = lambda conn_id: None  # every chat passes here: test_zalo_chon_nhom.py checks the ticked groups
 
 _fails = []
 

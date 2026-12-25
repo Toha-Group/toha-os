@@ -47,6 +47,22 @@ The **Guide on GitHub** button in the Zalo card always opens this documentation 
 
 <https://git.tohaos.invalid/toha-os/blob/docs/en/12-zalo-agent-mcp.md>
 
+## Choosing which groups are saved
+
+Right after the QR scan TOHA **saves nothing**. On the Zalo account card (Chatbot page, Bots tab, under Channels without a bot):
+
+1. Switch on **Record conversations**. The group list opens by itself.
+2. Tick the groups to save and press **Save**. Press **Choose groups** to change it later.
+
+- Only messages of ticked groups are saved, from the moment you tick them. Other groups and **every private chat** are saved nowhere, not even in toha-zalo's own log.
+- Unticking stops new messages; the ones already saved stay in the Inbox.
+- For a ticked group, toha-zalo's own log may also hold a few older messages that Zalo sends again on connecting. They reach the Inbox only when you press **Import old messages**.
+- Switching **Record conversations** off really stops: that account's toha-zalo process is closed and nothing in TOHA starts it again. Messages sent while it was off are not fetched when you switch it on again. While it is off the assistant does not have this account's MCP tools either.
+- To let the assistant use Zalo without saving messages: switch **Record conversations** on and tick no group.
+- **Exception: an account with a bot on duty.** A bot has to read a chat to answer it, so TOHA reads and saves every chat of that account, private chats included.
+
+The QR page opens only on the machine running TOHA; other machines on the same network cannot reach it.
+
 ## Importing old messages into the Inbox (since 0.174.0)
 
 Right after you sign Zalo in to TOHA, the Inbox only holds messages from the moment **Record conversations** was switched on. To bring in older ones, press **Import old messages** on the Zalo account card on the Chatbot page, Bots tab, under Channels without a bot. If Zalo already has a bot, press the Zalo chip on that bot's card.

@@ -2,7 +2,7 @@
  * Load/save MCP-specific config from ~/.zalo-agent-cli/mcp-config.json.
  */
 
-import { readFileSync, writeFileSync, mkdirSync } from "fs";
+import { readFileSync, writeFileSync, mkdirSync, statSync } from "fs";
 import { join } from "path";
 import { CONFIG_DIR } from "../core/credentials.js";
 
@@ -11,7 +11,8 @@ const MCP_CONFIG_FILE = join(CONFIG_DIR, "mcp-config.json");
 /** Default MCP config — sensible defaults for local development */
 export function getDefaultConfig() {
     return {
-        watchThreads: ["dm:*", "group:*"],
+        // Nothing is read or kept until someone says which chats: TOHA writes the groups the owner ticked here.
+        watchThreads: [],
         mode: "manual",
         triggerKeywords: ["@bot"],
         notify: {
@@ -57,6 +58,31 @@ export function loadMCPConfig() {
         // File doesn't exist or invalid JSON — use defaults
         return defaults;
     }
+}
+
+/**
+ * Follow the config file while the server runs, so ticking a group needs no restart (and no new Zalo sign-in).
+ * @param {string} [file]
+ * @returns {() => string[]|null} the watch patterns when the file changed since the last call, else null.
+ *   A file that is gone or broken means "watch nothing", never "watch everything".
+ */
+export function watchThreadsFollower(file = MCP_CONFIG_FILE) {
+    let seen = null;
+    return () => {
+        let mark = "none";
+        try {
+            const st = statSync(file);
+            mark = `${st.ino}:${st.mtimeMs}:${st.size}`;
+        } catch {}
+        if (mark === seen) return null;
+        seen = mark;
+        try {
+            const list = JSON.parse(readFileSync(file, "utf-8")).watchThreads;
+            return Array.isArray(list) ? list.map(String) : [];
+        } catch {
+            return [];
+        }
+    };
 }
 
 /**

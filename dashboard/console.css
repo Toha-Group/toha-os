@@ -3354,6 +3354,17 @@ body.aa-crop-open { overflow:hidden; }
 .ht-acc-loi span { min-width: 0; overflow-wrap: anywhere; }
 .ht-acc-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: auto; padding-top: 4px; }
 .ht-acc-acts .ht-switch { margin-right: auto; }
+/* Chọn nhóm được lưu (Zalo cá nhân): câu nói đang lưu gì trên thẻ, và danh sách tích trong hộp. */
+.ht-acc-ghi { font-size: 13px; color: var(--text2); line-height: 1.5; }
+.ht-nhom-ds { max-height: 46vh; overflow-y: auto; margin-top: 8px; color: var(--text2); }
+.ht-form .ht-nhom-1 { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; padding: 4px 2px;
+  border-bottom: 1px solid var(--hairline); font-size: 14px; font-weight: 500; color: var(--text); cursor: pointer; }
+.ht-form .ht-nhom-1[hidden] { display: none; }
+.ht-form .ht-nhom-1 input { flex: none; width: 18px; height: 18px; }
+.ht-nhom-1 span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ht-nhom-1 small { flex: none; color: var(--text3); }
+.ht-nhom .ht-form-acts { align-items: center; gap: 8px; }
+.ht-nhom-dem { margin-right: auto; font-size: 13px; color: var(--text2); }
 .ht-kenh-khac { margin-top: 8px; }
 /* Tab Bot (0.65.9): danh sách bot ở trên, mục "Kênh chưa có bot" ngay dưới, gập lại được. */
 .ht-tab-bot { display: flex; flex-direction: column; gap: 18px; }

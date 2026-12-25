@@ -162,6 +162,8 @@ cid_new, _ = mcp_store.add_connection("google-ads", {
 check("a new connection takes the catalog command", resolved_of(cid_new)["args"] == ["google-ads-mcp@latest"])
 cid_zalo, _ = mcp_store.add_connection("zalo", {
     "label": "zalo-old", "command": "npx", "args": ["-y", "zalo-agent-cli", "mcp", "start"]})
+import zalo_personal_channel  # noqa: E402
+zalo_personal_channel.bat(cid_zalo, True)   # an account that is off has no command at all
 check("old unpinned Zalo connection moves to the pinned command",
       (resolved_of(cid_zalo)["command"], resolved_of(cid_zalo)["args"]) == zalo_cli.local_launch(zalo["command"], zalo["args"])
       and resolved_of(cid_zalo)["args"][0] == str(zalo_cli.bundled_entry()), resolved_of(cid_zalo)["args"])

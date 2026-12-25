@@ -726,6 +726,14 @@ def resolved(enabled_only=True):
                     env.setdefault(k, v)
             except Exception as e:  # noqa: BLE001 - without the variables the account is read on the timer
                 print(f"[mcp_store] zalo push env {c['id']}: {type(e).__name__}: {e}", file=sys.stderr)
+            # Recording off and no bot on duty: this account has no program to start, for ANY caller (boot warm-up,
+            # health check, a chat turn listing tools). Without this they kept it signed in to Zalo around the clock.
+            try:
+                import zalo_personal_channel
+                if not zalo_personal_channel.may_run(c["id"]):
+                    lenh, args = "", []
+            except Exception as e:  # noqa: BLE001
+                print(f"[mcp_store] zalo switch {c['id']}: {type(e).__name__}: {e}", file=sys.stderr)
         out.append({
             "id": c["id"], "connector_id": c["connector_id"], "label": c.get("label"),
             "slug": c.get("slug"), "namespace": ns,

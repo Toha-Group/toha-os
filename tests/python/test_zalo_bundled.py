@@ -75,6 +75,8 @@ check("2. chưa đấu Zalo thì không có tool Zalo nào", zalo_tools() == {},
 SESSION = tempfile.mkdtemp(prefix="toha-zb-h-")
 cid, err = mcp_store.add_connection("zalo", {"label": "Shop", "config": {"home_dir": SESSION}})
 check("2. thêm được một kết nối Zalo", bool(cid), err)
+import zalo_personal_channel  # noqa: E402
+check("2. bật được tài khoản (đang tắt thì không có lệnh chạy, xem test_zalo_chon_nhom)", zalo_personal_channel.bat(cid, True)["ok"])
 
 
 def launched() -> tuple:

@@ -11,9 +11,11 @@ export class ThreadFilter {
      * @param {object} config - MCP config object
      * @param {string[]} config.watchThreads - Glob patterns like ["dm:*", "group:support"]
      * @param {string[]} [config.triggerKeywords] - Keywords that trigger attention
+     * @param {(() => string[]|null)|null} [follow] - asked before each check: new patterns, or null when unchanged
      */
-    constructor(config) {
-        this._watchPatterns = config.watchThreads || ["dm:*", "group:*"];
+    constructor(config, follow = null) {
+        this._watchPatterns = config.watchThreads || [];
+        this._follow = follow;
         this._triggerKeywords = (config.triggerKeywords || []).map((k) => k.toLowerCase());
     }
 
@@ -25,6 +27,7 @@ export class ThreadFilter {
      * @returns {boolean}
      */
     shouldWatch(threadId, threadType) {
+        this._watchPatterns = this._follow?.() ?? this._watchPatterns;
         const key = `${threadType}:${threadId}`;
         for (const pattern of this._watchPatterns) {
             if (this._matchPattern(pattern, key, threadType)) return true;

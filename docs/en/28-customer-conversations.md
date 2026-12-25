@@ -129,7 +129,7 @@ Two kinds of account, differing in how you get them, not in how they look:
 
 **Bot accounts** (Telegram, Zalo Bot) are a token. Press **Add account**, pick the channel type, paste the token, press **Check** so TOHA asks the right platform which bot it is, give it a display name and Save. A bot account records into the inbox while the bot serving it is enabled; with no bot on duty the card says so and offers **Create a bot**, which opens the form on the Bot tab with that account ticked. It can be deleted once no bot serves it; recorded conversations stay.
 
-**Your own accounts** (personal Zalo) come from the **Apps** page (QR scan in Zalo Agent MCP) and appear here with a **Record conversations** switch. Turn it on and TOHA reads new messages every 20 seconds through the MCP and writes them into the inbox. Three plain facts about this channel:
+**Your own accounts** (personal Zalo) come from the **Apps** page (QR scan in Zalo Agent MCP) and appear here with a **Record conversations** switch. Turn it on, then tick the groups to save under **Choose groups**: TOHA puts only those groups' messages into the inbox and no private chat (an account with a bot on duty is read in full, see [Zalo](12-zalo-agent-mcp.md#choosing-which-groups-are-saved)). Three plain facts about this channel:
 
 - **Off by default.** Turning it on keeps your Zalo session alive continuously through an unofficial API, meaning the account is signed in 24/7 on the machine running TOHA. That is your choice, not TOHA's. Use a secondary account.
 - **Stored from the moment you turn it on.** No old history is pulled. Messages you send from your phone show as "You".

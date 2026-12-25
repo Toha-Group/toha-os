@@ -18,7 +18,7 @@ def check(name, condition):
 
 message = updater.chan_doan_pull("Already up to date.")
 check("đã mới nhất: nêu đúng nguồn phát hành chính thức",
-      "git.tohaos.invalid/toha-os.git/main" in message)
+      "github.com/Toha-Group/toha-os.git/on-dinh" in message)
 check("đã mới nhất: hướng dẫn Docker nếu cần", "Docker" in message)
 check("không khuyên bỏ nhánh riêng", "checkout main" not in message and "reset --hard" not in message)
 
@@ -52,7 +52,7 @@ check("lỗi lạ không bịa nguyên nhân",
 os.environ["TOHA_UPDATE_REMOTE"] = "some-fork"
 os.environ["TOHA_UPDATE_BRANCH"] = "stable"
 check("nút cập nhật luôn dùng cùng nguồn với /version",
-      updater.release_source() == ("https://git.tohaos.invalid/toha-os.git", "main"))
+      updater.release_source() == ("https://github.com/Toha-Group/toha-os.git", "on-dinh"))
 os.environ.pop("TOHA_UPDATE_REMOTE", None)
 os.environ.pop("TOHA_UPDATE_BRANCH", None)
 

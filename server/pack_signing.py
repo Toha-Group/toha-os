@@ -119,8 +119,9 @@ def enforced() -> bool:
 
 
 def paid_keys() -> dict:
-    """{key_id: key bytes} a paid pack may be signed with: `PAID_KEYS`, then `TOHA_PACK_KEYS` (tests)."""
-    keys = _parse_keys(" ".join(f"{k}={v}" for k, v in PAID_KEYS.items()), "PAID_KEYS")
+    """{key_id: key bytes} a paid pack may be signed with: `PAID_KEYS` (only when shop is on), then `TOHA_PACK_KEYS`."""
+    import shop_switch
+    keys = _parse_keys(" ".join(f"{k}={v}" for k, v in PAID_KEYS.items()), "PAID_KEYS") if shop_switch.ENABLED else {}
     keys.update(_parse_keys(os.getenv(ENV_KEYS, ""), ENV_KEYS))
     return keys
 

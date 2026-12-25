@@ -119,7 +119,8 @@ with tempfile.TemporaryDirectory(prefix="toha-rebuilt-") as tmp:
     finally:
         updater.ROOT, updater.release_source = previous_root, previous_source
 
-check("the release source is git.tohaos.invalid", updater.release_source() == ("https://git.tohaos.invalid/toha-os.git", "main"))
+check("the release source is Toha-Group/toha-os on-dinh",
+      updater.release_source() == ("https://github.com/Toha-Group/toha-os.git", "on-dinh"))
 
 if fails:
     print(f"THẤT BẠI {len(fails)}: {fails}")

@@ -14,7 +14,7 @@ No analytics, no install count, no crash reports, no advertising identifiers.
 
 To tell you that an update exists, TOHA reads public files over HTTPS. These requests carry no information about you or your data. As with any download, the server sees your IP address.
 
-- **TOHA's code address** (`git.tohaos.invalid`, which passes the request to GitHub, GitLab or Cloudflare R2, whichever answers): the current version number, the changelog, community announcements, the catalog of the add-on store and, when you press **Update**, the new release.
+- **TOHA OS on GitHub** (`github.com/Toha-Group/toha-os` and `raw.githubusercontent.com/Toha-Group/toha-os/on-dinh`): the current version number, the changelog, community announcements and, when you press **Update**, the new release.
 - **PyPI** (`pypi.org`): the latest version number of the Claude Agent SDK.
 - **A public IP lookup** (`api.ipify.org`, or `ifconfig.me` or `icanhazip.com` when it does not answer): opening the dashboard asks what this machine's public IP address is, to check the domain name you point at it. Nothing else is sent.
 
@@ -43,4 +43,4 @@ If you run TOHA as a chatbot for your own customers (Telegram, Zalo, Messenger a
 
 ## Questions
 
-Open an issue at <https://git.tohaos.invalid/toha-os/issues>. For a security problem, follow [SECURITY.md](SECURITY.md).
+Open an issue at <https://github.com/Toha-Group/toha-os/issues>. For a security problem, follow [SECURITY.md](SECURITY.md).

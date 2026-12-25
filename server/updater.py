@@ -413,11 +413,9 @@ def drop_update_stash(stash_oid, restored):
 
 
 def release_source():
-    """The same official release branch that /version checks in main.py.
-
-    git.tohaos.invalid (0.685.0) serves the branch from GitHub, GitLab or the Cloudflare R2 copy, whichever answers, so
-    updates keep working when one provider is down or locks the account."""
-    return "https://git.tohaos.invalid/toha-os.git", "main"
+    """The same official release branch that /version checks in main.py."""
+    import toha_release
+    return toha_release.release_source()
 
 
 def _switch_to_rebuilt_history(branch):

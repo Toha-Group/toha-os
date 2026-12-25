@@ -56,8 +56,9 @@ from pathlib import Path
 from typing import Callable, Iterable, Optional
 
 from config import STATE_DIR
+import toha_release
 
-BASE = "https://git.tohaos.invalid/toha-os/raw"
+BASE = toha_release.RAW_BASE
 ENV_URL = "TOHA_RELEASE_FEED_URL"   # set (even to "") = used instead of BASE
 INTERVAL = 6 * 3600                  # seconds between two scheduled checks
 JITTER = 45 * 60                     # a random 0..JITTER is added to every wait

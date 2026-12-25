@@ -1,0 +1,6 @@
+#!/bin/bash
+# App bundle entrypoint -> delegates to bin/toha-start.sh.
+# Resolves the repo root relative to this bundle, so keep "TOHA OS.app"
+# inside the repo folder (repo/TOHA OS.app/Contents/MacOS/toha).
+DIR="$(cd "$(dirname "$0")/../../.." && pwd)"
+exec "${DIR}/bin/toha-start.sh"

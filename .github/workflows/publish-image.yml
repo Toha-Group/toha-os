@@ -1,0 +1,93 @@
+name: Publish image
+
+# Every version gets its Docker image without anyone having to remember a build (2026-12-02: releases are numbered by a
+# bot after every merge, from any session, and 0.686.10 and 0.686.11 sat with no image until someone built them by
+# hand, so Docker installs could not update).
+#
+# A push that changes VERSION on main starts it. If git.tohaos.invalid already serves that version (the cloud machine
+# built it), nothing is built. Otherwise this job builds it once with tools/image/build.sh, the same script the cloud
+# machine uses, and publishes it to git.tohaos.invalid. Either way the exact image is then copied to
+# ghcr.io/toha-group/toha-os under the version and `latest`: Docker installs from before 0.686.0 ask ghcr.io for a new
+# version and their Watchtower pulls the image their compose file names, which is that ghcr.io image.
+#
+# No stored secret: the job proves who it is to git.tohaos.invalid with a GitHub OIDC token, and the registry Worker accepts
+# one only from this file on main of this repository (tohaos-registry, authorized()). A newer version cancels a run
+# still working on an older one, so a burst of merges builds once.
+#
+# Last, the registry drops the versions past the 10 newest, so its storage stops growing (tools/image/cleanup.py, rules in
+# tools/image/registry_cleanup.mjs). ghcr.io keeps every version.
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
+
+concurrency:
+  group: publish-image
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    # Only from main: `latest` is what every Docker install pulls.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Which version
+        run: |
+          v="$(tr -d ' \n\r' < VERSION)"
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Not a version: $v"; exit 1; }
+          echo "V=$v" >> "$GITHUB_ENV"
+
+      - name: Is it on git.tohaos.invalid already?
+        id: have
+        run: |
+          accept='application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json,application/vnd.docker.distribution.manifest.list.v2+json'
+          code="$(curl -s -o /dev/null -w '%{http_code}' -H "Accept: $accept" "https://git.tohaos.invalid/v2/toha-os/manifests/$V" || true)"
+          if [ "$code" = "200" ]; then echo "found=yes" >> "$GITHUB_OUTPUT"; else echo "found=no" >> "$GITHUB_OUTPUT"; fi
+          echo "git.tohaos.invalid/toha-os:$V -> HTTP $code"
+
+      - name: Build and publish to git.tohaos.invalid
+        if: steps.have.outputs.found != 'yes'
+        env:
+          TOHA_PUSH_OIDC: "1"
+        run: |
+          python3 -m pip install --quiet requests
+          tools/image/build.sh
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The ghcr.io copy says where it comes from (TOHA_IMAGE_SOURCE, 2026-12-02): an install still pulling from
+      # ghcr.io then shows its owner how to move to git.tohaos.invalid, so it keeps updating if GitHub is down again.
+      # Same layers, only that setting differs.
+      - name: Copy to ghcr.io under the version and latest
+        run: |
+          docker pull -q "git.tohaos.invalid/toha-os:$V"
+          printf 'FROM git.tohaos.invalid/toha-os:%s\nENV TOHA_IMAGE_SOURCE=ghcr.io/toha-group/toha-os\n' "$V" \
+            | docker build -q -t "ghcr.io/toha-group/toha-os:$V" -t "ghcr.io/toha-group/toha-os:latest" -
+          got="$(docker run --rm --entrypoint sh "ghcr.io/toha-group/toha-os:$V" -c 'echo "$(cat /app/VERSION) $TOHA_IMAGE_SOURCE"')"
+          [ "$got" = "$V ghcr.io/toha-group/toha-os" ] || { echo "::error::ghcr.io copy reads '$got'"; exit 1; }
+          docker push -q "ghcr.io/toha-group/toha-os:$V"
+          docker push -q "ghcr.io/toha-group/toha-os:latest"
+          echo "git.tohaos.invalid/toha-os:$V (built here: ${{ steps.have.outputs.found != 'yes' }}) copied to ghcr.io :$V and :latest" >> "$GITHUB_STEP_SUMMARY"
+
+      # After the copies above, and never a reason for a red release: what it misses goes with the next one.
+      - name: Drop old images from git.tohaos.invalid
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          TOHA_PUSH_OIDC: "1"
+        run: python3 tools/image/cleanup.py --keep 10

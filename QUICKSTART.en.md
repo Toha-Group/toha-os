@@ -1,0 +1,78 @@
+# TOHA OS - Quick start
+
+***English** · [Tiếng Việt](QUICKSTART.md)*
+
+Get TOHA OS running in a few minutes. Full guides: [docs/en/](docs/en/README.md).
+
+## Personal computer (Windows, macOS) - download the installer
+
+Install TOHA like any other app: download one file, open it, and you get a TOHA OS icon to click every day. The installer checks what the computer is missing (Git, Python, Node, the AI brains) and installs only that.
+
+- **Windows 10/11:** download [TohaOS-Setup.exe](https://git.tohaos.invalid/dl/desktop/TohaOS-Setup.exe), double-click it and press Next to the end. The install progress shows inside the Setup window itself, step by step (a few minutes), with no separate black window. When it is done there is a TOHA OS icon on the Desktop and in the Start menu.
+- **macOS 11 or newer:** download [TohaOS-macOS.zip](https://git.tohaos.invalid/dl/desktop/TohaOS-macOS.zip), open it, drag **TOHA OS** into **Applications**, then open it from Launchpad. The app is not signed with an Apple Developer ID yet, so macOS blocks the first open: how to allow it is under "blocked" below. On the first open, TOHA OS shows a window that installs what is missing (a few minutes; it may ask you to set a TOHA admin account and for your Mac password once).
+
+Clicking the icon opens TOHA in its own window (no address bar), TOHA starts with the computer, and the in-app **Update** button works as usual. Your data lives in the `TohaOS` folder in your user folder; uninstalling the app keeps that folder.
+
+**Seeing a warning screen the first time is normal.** The Windows installer is code-signed (publisher: SignPath Foundation), but a newly published file has little download history yet, so the browser or Windows can still stop it the first time. The steps below let it through in a few clicks.
+
+What the installers change on your computer, who signs them and what TOHA sends where: [Code signing policy](docs/code-signing-policy.md) · [Privacy policy](PRIVACY.md).
+
+If the download or the first open is blocked:
+- Edge or Chrome says "TohaOS-Setup.exe isn't commonly downloaded" and does not save the file: in the Downloads box, hover over that line, click the three dots, choose **Keep**, then **Show more** and **Keep anyway**.
+- Windows shows "Windows protected your PC": click **More info**, check that the publisher reads **SignPath Foundation**, then click **Run anyway**.
+- Your antivirus deletes the file: restore it from the antivirus quarantine (or allow it there), then open it again.
+- macOS says it cannot open the app: go to **System Settings → Privacy & Security**, scroll down, click **Open Anyway**, then open TOHA OS again.
+
+## Option 1 - Hostinger VPS (Docker Manager, one click)
+
+> 🛒 **No VPS yet?** [Get a Hostinger VPS here](https://www.hostinger.com). Docker Manager comes built in, so TOHA installs in one click. Once it is ready, come back to the steps below.
+
+1. hPanel → VPS → **Docker Manager** → **Compose** → **Compose from URL**.
+2. Paste this URL:
+   ```
+   https://raw.githubusercontent.com/toha-group/toha-os/main/docker-compose.hostinger.yml
+   ```
+3. (Optional, for HTTPS + a domain) set this in the **Environment** box:
+   ```
+   DOMAIN_NAME=toha.<vps-hostname>.hstgr.cloud
+   ```
+   (Find the hostname under hPanel → VPS, e.g. `toha.srv1782015.hstgr.cloud`.)
+4. **Deploy**. Wait 1-3 minutes. Open the app with the **Open** button (or `https://<DOMAIN_NAME>`).
+5. On first run the screen asks you to create an admin account. After that, sign in to Claude Code once inside the container terminal: `claude auth login --claudeai`.
+
+VPS on **Ubuntu 26** or a plain OS without Hostinger's Traefik: paste the same link, `DOMAIN_NAME` may stay empty: **Open** moves you to `https://toha.srvXXXX.hstgr.cloud` or `https://srvXXXX.hstgr.cloud` (since 0.302.0). **Settings → Domain** says whether the link works yet. The bundled `toha-gateway` container issues HTTPS for `DOMAIN_NAME` when ports 80/443 are free (since 0.300.0); open ports 80 and 443 in the firewall.
+
+To update: press **⬆ Update now** in the app (Updates page), or **Redeploy** in Docker Manager (image `:latest`, `pull_policy: always`). Brain data stays in the volume.
+
+## Option 2 - Docker on any machine or VPS
+
+> 🛒 **Need a VPS?** A [Hostinger VPS](https://www.hostinger.com) runs this option too.
+
+```
+docker compose -f docker-compose.yml up -d
+```
+Open http://localhost:7777. For HTTPS through Caddy, add `-f docker-compose.https.yml`.
+
+## Option 3 - Run directly (Windows, no Docker)
+
+1. Install Python 3.12 + Node 22.
+2. In the project folder run `setup.bat` once - it creates .venv, installs dependencies, and installs the two CLI engines (Claude Code, Codex) for you.
+3. `start-toha.bat` to run in the background (`stop-toha.bat` to stop).
+4. Open http://localhost:7777.
+
+## Once it is running
+
+- **Pick an engine/model**: the **Models** page (Claude Code, ChatGPT/Codex, Antigravity CLI, OpenRouter, OpenAI, Google Gemini, Anthropic API, Groq, DeepSeek, Ollama).
+- **Wire up connections** (POS, ads, calendar, Zalo...) so reports run on real numbers: the **Apps** page - see [docs/09](docs/en/09-connections-and-business-data.md).
+- **Back the brain up to GitHub** so you do not lose data: the **Self-learning** page - see [docs/18](docs/en/18-github-backup.md).
+- **Watch token spend**: the **Usage** page - see [docs/23](docs/en/23-usage-and-cost.md).
+
+## Full documentation
+
+See [docs/en/README.md](docs/en/README.md) - a guide per feature (chat/voice, knowledge graph, skills, agents, workflows, recurring jobs, Kanban, self-learning, connections, Telegram, Zalo, plugins, security, backup...). The same guides in Vietnamese: [docs/README.md](docs/README.md).
+
+## Common problems
+
+- **The in-app update button does not work on Hostinger**: it needs the bundled `toha-watchtower` container (included since 0.55.56). If the stack shows "Partially running", open that container's log; if it cannot be fixed, update with **Redeploy** in Docker Manager.
+- **ChatGPT/Codex says "model not supported"**: pick a valid Codex model on the Models page (e.g. `gpt-5.5`). Do not use `gpt-5-mini` or `gpt-4o` - those are API models and a Codex account cannot run them.
+- More: [docs/17 - Troubleshooting](docs/en/17-troubleshooting.md).

@@ -1,0 +1,9 @@
+# Optional overlay. Use with the existing Compose project after sandbox verification.
+services:
+  toha:
+    environment:
+      TOHA_CLOUD_PICKER: "${TOHA_CLOUD_PICKER:-1}"
+      TOHA_CLOUD_CODEX: "${TOHA_CLOUD_CODEX:-}"
+      TOHA_CLOUD_CLAUDE: "${TOHA_CLOUD_CLAUDE:-}"
+      TOHA_CLOUD_CLAUDE_LOGIN: "${TOHA_CLOUD_CLAUDE_LOGIN:-}"
+      TOHA_CLOUD_VERIFIED: "${TOHA_CLOUD_VERIFIED:-[]}"

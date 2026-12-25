@@ -1,0 +1,30 @@
+TOHA OS Setup: what this installer does
+
+TOHA OS is open source (MIT license):
+https://git.tohaos.invalid/toha-os
+
+CHANGES ON THIS COMPUTER
+
+1. Downloads the TOHA OS source code from GitHub into the folder "TohaOS" inside your user folder. Your notes, memory and settings are kept in that folder too.
+
+2. Installs Git, Python and Node.js if they are missing (through winget, or from git-scm.com, python.org and nodejs.org). Windows may ask for permission once.
+
+3. Installs the Python libraries TOHA needs, inside the TohaOS folder.
+
+4. If the option on the next page stays ticked: installs four AI command-line tools from their own vendors: Claude Code (Anthropic), Codex (OpenAI), Antigravity CLI (Google) and Grok Build (xAI). They are separate products with their own licenses and privacy policies. TOHA also works without them, with an API key.
+
+5. If the option on the next page stays ticked: starts TOHA OS when you sign in to Windows.
+
+6. Adds TOHA OS to the Start menu and, if ticked, to the Desktop.
+
+PRIVACY
+
+TOHA OS runs on your own computer. It does not transfer information to other networked systems unless you ask it to. For example, the AI provider you choose receives the messages you send it, and a connection you add (Telegram, Zalo, Google and so on) exchanges data with that service. There is one exception: once a day it sends a random install ID, its version number and whether a paid add-on is active, so we know how many machines run TOHA. No names, chats, files or data. Turn it off with the switch at the bottom of Settings.
+
+On its own, TOHA only downloads public files from GitHub and PyPI to see whether an update exists, and keeps the AI command-line tools up to date through their vendors' own updaters.
+
+Full text: https://git.tohaos.invalid/toha-os/blob/PRIVACY.md
+
+REMOVING IT
+
+Windows Settings, Apps, "TOHA OS", Uninstall. Your TohaOS folder (notes, memory, settings) is kept until you delete it yourself. Git, Python and Node.js are separate programs: remove them from the same Apps list if you no longer need them.

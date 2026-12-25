@@ -381,6 +381,7 @@
   // Open the consent screen of a connector's companion store pack. Returns what `caiGoiKho` returned,
   // or "" when there is nothing to offer. Never installs anything by itself.
   async function offerCompanionPack(el, pack) {
+    if (window.TohaStoreOff) return "";   // store-switch.js
     if (pack && !window.TohaPacks && window.TohaNapCham) await window.TohaNapCham.cho("packs");   // nạp chậm, 0.417.0
     if (!pack || !window.TohaPacks || typeof window.TohaPacks.caiGoiKho !== "function") return "";
     return window.TohaPacks.caiGoiKho(pack, { sauKhiCai: () => renderConnect(el) });
@@ -1013,7 +1014,7 @@
     // Câu cũ ở nhánh thứ hai xui người dùng nâng cấp app hoặc bỏ kết nối đi. Từ 0.55.36 nó
     // vừa sai vừa nguy hiểm: nâng cấp không mọc lại dịch vụ nữa, còn bỏ kết nối là vứt luôn
     // credential họ đã đấu - trong khi thứ họ cần chỉ là bấm cài một gói.
-    const moCoiKho = orphans.filter(o => !o.co_trong_kho);
+    const moCoiKho = window.TohaStoreOff ? [] : orphans.filter(o => !o.co_trong_kho);   // store-switch.js
     const banMoCoi = orphans.length
       ? '<div class="conn-guide" style="border-left:3px solid var(--warn,#e0a33e);padding-left:10px;margin-bottom:12px">'
         + WARN_ICON + ' <b>' + esc(window.t("cs.cn_orphan_head", { count: orphans.length })) + '</b> '
@@ -1035,7 +1036,7 @@
       : "";
     // A connected service whose extra tools moved to a store pack the machine does not have yet
     // (0.73.0: Zalo -> toha.zalo). TOHA never installs a pack silently, so it has to be said here.
-    const banDiKem = (d.companions || []).filter(c => c.state !== "installed").map(c =>
+    const banDiKem = (d.companions || []).filter(c => c.state !== "installed" && !(window.TohaStoreOff && c.state !== "disabled")).map(c =>
       '<div class="conn-guide" style="border-left:3px solid var(--warn,#e0a33e);padding-left:10px;margin-bottom:12px">'
       + WARN_ICON + ' ' + esc(window.t(c.state === "disabled" ? "cs.cn_companion_disabled" : "cs.cn_companion_missing",
                                     { ten: c.name, goi: c.pack }))
@@ -1075,7 +1076,7 @@
       // người chưa đấu gì: họ nhìn một ô trống mà không biết bước kế tiếp ở đâu.
       + '<div class="conn-guide" style="border:1px dashed var(--border);border-radius:12px;'
       + 'padding:14px 16px;margin-top:14px;display:flex;flex-wrap:wrap;align-items:center;gap:12px">'
-      + '<span style="flex:1;min-width:240px">' + esc(window.t("cs.cn_more_services")) + '</span>'
+      + '<span style="flex:1;min-width:240px">' + esc(window.t(window.TohaStoreOff ? "cs.cn_more_services_no_store" : "cs.cn_more_services")) + '</span>'
       + '<button class="mp-btn" id="mcpDiSanCo">' + esc(window.t("cs.cn_tab_sanco")) + '</button>'
       + '<button class="mp-btn primary" id="mcpDiKho">TOHA Store</button></div>'
       + '<details class="cview-section amb-details" id="ambWrap"><summary><h3 style="display:inline">◆ ' + esc(window.t("cs.cn_amb_head")) + ' <span style="opacity:.5">' + esc(window.t("cs.cn_amb_hint")) + '</span></h3></summary>'

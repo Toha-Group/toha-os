@@ -5817,6 +5817,16 @@ button.tm-quote-src:hover, button.tm-quote-src:focus-visible { border-color: var
 }
 .wspage.ws-mini .ws-acc { display: none; }
 
+/* No Store yet (store-switch.js): every button that leads there is out of sight and out of the tab order. "Manage in the
+   Store" of an installed pack's own tool stays: it is the only way to turn that pack off or remove it. */
+html.store-off [data-mo-kho],
+html.store-off #mcpDiKho,
+html.store-off #wsStore,
+html.store-off #wsObStore,
+html.store-off .pl-sfoot,
+html.store-off .pl-opt[data-store],
+html.store-off .pl-empty > [data-store] { display: none !important; }
+
 /* ===== The same scene behind the other empty starting screens (2026-12-13) =====
    Owner: every empty starting screen gets the backdrop, not only a new chat. Where:
    - Partners: the chat with a partner or a workflow before its first message;

@@ -1099,6 +1099,10 @@ Nhóm chat team trước chỉ có chủ và agent. Giờ chủ thêm được n
   Bật lại là đổi lời hứa trong `PRIVACY.md`: chủ repo phải đồng ý trước. Chi tiết: `docs/dev/install-count.md`.
 - **Gói trả phí: ẩn hết**, bằng một công tắc `server/shop_switch.py` (`ENABLED = False`). Kho không hiện gói trả phí, menu
   không có mục khoá, email mua hàng và mã kích hoạt không rời máy. Test phần trả phí tự đặt `shop_switch.ENABLED = True`.
+- **TOHA Store: tạm ẩn mọi lối vào**, bằng một công tắc `dashboard/store-switch.js` (`TohaStoreOff = true`): mục menu, nút Store ở
+  các trang, menu linh vật, lời nhắc cài gói đi kèm. Nút ẩn bằng CSS (`html.store-off` trong `console.css`) nên thêm nút Store mới
+  thì thêm vào đó. Trang kho vẫn còn: gói đã cài quản lý từ nút "Quản lý ở TOHA Store" của công cụ đi theo gói, và cài từ tệp
+  .zip vẫn chạy. Có máy chủ kho riêng thì đặt lại `false`.
 - **Lời mời tặng sao GitHub: không nạp** `star-nudge.js` và `star-nudge.css` trong `dashboard/index.html`.
 
 ## Hỏi máy chủ phát hành: chỉ `release_feed.py`, 6 tiếng một lần (từ 2026-12-21)

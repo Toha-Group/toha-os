@@ -11,5 +11,7 @@ Newest release first. You can also read it inside the app under **Settings → U
 ### Changed
 - **TOHA OS does not count installs.** Your machine sends nothing on its own about how you use TOHA.
 - **No more buy buttons and no request for a GitHub star.**
+- **TOHA Store is out of the menu for now**, until it has a store of its own. A plugin or a pack still installs from a .zip file on the Plugins page.
 ### Fixed
+- **The Auto card in Settings no longer shows bare codes** right after the page opens.
 - **Voice input no longer turns common Vietnamese words that sound like the name into TOHA.** Calling the assistant by a name split in two still works.

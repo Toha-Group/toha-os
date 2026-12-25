@@ -400,6 +400,8 @@
     block.addEventListener("focusin", function (ev) { if (!host.contains(ev.target)) sync(); });
     // Trợ lý vừa được bật, tắt ở tab này hay tab khác (gói WS resonance_agents): tóm tắt đổi theo.
     window.addEventListener("toha:resonance-agents-changed", sync);
+    // The answer above can arrive before the dictionary does; drawn then, the card shows bare keys. Draw it again.
+    window.addEventListener("toha:i18n", sync);
     sync();
   }
 

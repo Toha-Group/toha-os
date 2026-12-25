@@ -453,7 +453,9 @@
           (tag ? '<span class="pm-tag">' + esc(tag) + "</span>" : "") + "</button>";
       }
       function fill() {
-        var hits = CATALOG.filter(function (c) { var e = entry(c.id); return matches(q.value, e.label + " " + e.sub); });
+        var hits = CATALOG.filter(function (c) {
+          if (c.id === "packs" && root.TohaStoreOff) return false;   // store-switch.js
+          var e = entry(c.id); return matches(q.value, e.label + " " + e.sub); });
         list.innerHTML = hits.length ? hits.map(opt).join("") : '<div class="pm-empty">' + esc(t("petmenu.none", null, "No feature found")) + "</div>";
       }
       fill();

@@ -161,6 +161,7 @@
 
   // Hidden pages keep their ids, icons and labels for voice commands, old links and settings tabs.
   const RAIL_AN = new Set(["chatbots", "usage", "pet", "logs", "coding"]);
+  if (typeof window !== "undefined" && window.TohaStoreOff) RAIL_AN.add("packs");   // store-switch.js
   // E2 (2026-12-17): the plugins' items (one per plugin, in one of the five groups), from GET /ui/plugin-menu through
   // rail-layout.js. Each opens the plugin's own page inside the TOHA frame (renderPluginPage). None: the menu is as
   // it always was.
@@ -1207,6 +1208,8 @@
   function hangTabKho(id, cucBo) {
     const kind = LOAI_KHO[id];
     if (!kind) return null;
+    // No Store (store-switch.js) and no tabs of the page's own: a row with one lone tab says nothing.
+    if (window.TohaStoreOff && !(cucBo && cucBo.length)) return null;
     const row = document.createElement("div");
     row.className = "cat-filter";
     row.style.margin = "0 0 14px";
@@ -2261,7 +2264,8 @@
     function drawNav() {
       const side = el.querySelector("#plSide"), chips = el.querySelector("#plChips");
       if (!side || !chips) return;
-      const views = VIEWS.filter(v => !((v.k === "err" || v.k === "machine") && !count(v.k)));
+      const views = VIEWS.filter(v => !((v.k === "err" || v.k === "machine") && !count(v.k))
+        && !(v.k === "pack" && window.TohaStoreOff && !count(v.k)));
       if (!views.some(v => v.k === _plView)) _plView = "all";
       let h = `<div class="pl-title">${esc(tt("page.plugins.label"))}</div>`;
       views.forEach(v => {
@@ -2390,8 +2394,8 @@
       const dir = esc((ui.data && ui.data.global_dir) || "");
       openLayer(`<div class="pl-sheet" role="dialog" aria-modal="true" aria-label="${esc(tt("cs.pl_add"))}">`
         + `<div class="pl-sheet-h"><b>${esc(tt("cs.pl_add"))}</b><button type="button" class="pl-x" data-close aria-label="${esc(tt("common.close"))}">${ic("x")}</button></div>`
-        + `<button type="button" class="pl-opt first" data-store data-autofocus><span class="pl-mic">${ic("package")}</span><span><b>${esc(tt("cs.pl_add_store_t"))}</b><span>${esc(tt("cs.pl_add_store_d"))}</span></span></button>`
-        + `<button type="button" class="pl-opt" data-ask-chat><span class="pl-mic">${ic("message-circle")}</span><span><b>${esc(tt("cs.pl_add_chat_t"))}</b><span>${esc(tt("cs.pl_add_chat_d"))}</span></span></button>`
+        + `<button type="button" class="pl-opt first" data-store${window.TohaStoreOff ? "" : " data-autofocus"}><span class="pl-mic">${ic("package")}</span><span><b>${esc(tt("cs.pl_add_store_t"))}</b><span>${esc(tt("cs.pl_add_store_d"))}</span></span></button>`
+        + `<button type="button" class="pl-opt" data-ask-chat${window.TohaStoreOff ? " data-autofocus" : ""}><span class="pl-mic">${ic("message-circle")}</span><span><b>${esc(tt("cs.pl_add_chat_t"))}</b><span>${esc(tt("cs.pl_add_chat_d"))}</span></span></button>`
         + `<button type="button" class="pl-opt" data-zip><span class="pl-mic">${ic("file-up")}</span><span><b>${esc(tt("plzip.btn"))}</b><span>${esc(tt("cs.pl_add_zip_d"))}</span></span></button>`
         + `<div class="pl-sheet-foot">${infoPair(`${esc(tt("cs.pl_dir_a"))} <code>${dir}</code> ${esc(tt("cs.pl_dir_b"))} <code>plugin.yaml</code> + <code>plugin.py</code>${esc(tt("cs.pl_dir_c"))}<br>${esc(tt("cs.pl_intro_a"))} <b>tool</b> ${esc(tt("cs.pl_intro_b"))} <b>hook</b> ${esc(tt("cs.pl_intro_c"))}<br><br>${esc(tt("plzip.btn_info"))}`)}</div></div>`);
     }

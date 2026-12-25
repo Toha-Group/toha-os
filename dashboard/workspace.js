@@ -1415,7 +1415,7 @@
     if (!ds.length && !trong.length) {
       var nhomTrong = !laTag && !!(S.nhom && !S.q && docNhomTrong().indexOf(S.nhom) >= 0);
       anTheMini(); host.__wsHtml = null;
-      host.innerHTML = '<div class="ws-empty">' + esc(t(nhomTrong ? "ws.group_empty_hint" : "ws.empty")) + '</div>';
+      host.innerHTML = '<div class="ws-empty">' + esc(t(nhomTrong ? "ws.group_empty_hint" : window.TohaStoreOff ? "ws.empty_no_store" : "ws.empty")) + '</div>';
       return;
     }
     if (S.hien < TRANG) S.hien = TRANG;
@@ -2186,7 +2186,7 @@
     var trong = !S.agents.length && !S.workflows.length;
     var tieu = trong ? t("ws.start_title") : t(S.loai === "agent" ? "ws.start_no_agent" : "ws.start_no_workflow");
     host.innerHTML = ic("bot", { cls: "ws-ob-ic", size: "34px" }) +
-      '<h3>' + esc(tieu) + infoBtn() + '</h3>' + infoBody(esc(t("ws.start_desc"))) +
+      '<h3>' + esc(tieu) + infoBtn() + '</h3>' + infoBody(esc(t(window.TohaStoreOff ? "ws.start_desc_no_store" : "ws.start_desc"))) +
       '<div class="ws-ob-acts">' +
         '<button type="button" class="ws-btn primary" id="wsObAgent">' + ic("plus") + ' ' + esc(t("ws.new_agent")) + '</button>' +
         '<button type="button" class="ws-btn primary" id="wsObWf">' + ic("plus") + ' ' + esc(t("ws.new_workflow")) + '</button>' +

@@ -1092,21 +1092,14 @@ Nhóm chat team trước chỉ có chủ và agent. Giờ chủ thêm được n
   phán xử, việc hay đính kèm (`TeamRunner.post_member` chỉ lưu, phát và trả danh sách người cần báo).
 - Còn để sau: giao diện cho người, agent trả lời người bằng quyền của chính người gọi, đính kèm file của người.
 
-## Đếm số máy cài TOHA (E5b, từ 2026-12-14)
+## Không đếm số máy cài, không bán gói (TOHA OS, từ 2026-12-25)
 
-Chủ repo chốt 2026-12-14: TOHA đếm số máy đang cài, bật sẵn, chạy im lặng, có công tắc tắt ở cuối trang Cài đặt. Chi
-tiết kỹ thuật và việc máy chủ đếm (CL8) phải làm: `docs/dev/install-count.md`. Mã: `server/install_ping.py`.
-
-- **Chỉ gửi đúng ba trường** `id` (mã ngẫu nhiên), `version`, `paid` (có plugin phân quyền đang chạy). Thêm trường nào
-  là đổi lời hứa với người dùng: phải sửa `PRIVACY.md` trong cùng PR, và chủ repo phải đồng ý trước.
-- **Tắt là không gửi gì**, kể cả tín hiệu "đã tắt", và không ghi file nào. Không có địa chỉ máy đếm thì cũng vậy.
-- **Không nối việc đếm vào việc kiểm tra cập nhật**, và không bao giờ để nó chặn lượt chat hay lúc khởi động: một luồng
-  nền, hết hạn sau 5 giây, không ném lỗi.
-- Địa chỉ máy đếm là `https://api.tohaos.invalid/api/ping` (`PING_URL`, CL8 chạy từ 2026-12-18). `TOHA_INSTALL_PING_URL`
-  đặt rồi (kể cả rỗng) thì thay địa chỉ đó: máy đếm tự dựng, máy giả khi test, hay rỗng là không gửi.
-- **Test không bao giờ gọi máy đếm thật:** `tests/python/_paths.py` và `tests/run.py` đặt `TOHA_INSTALL_PING_URL=""`
-  cho mọi file test. Test nào cần gửi thì trỏ biến đó vào máy giả trên 127.0.0.1, như `test_install_ping.py`.
-- `tests/python/test_install_ping.py` canh các điều trên và việc `PRIVACY.md` còn nói đủ: công tắc, 12 tháng, không lưu IP.
+- **Đếm số máy cài: tắt hẳn.** `install_ping.PING_URL` rỗng, cài đặt `install_ping` mặc định `false`, trang Cài đặt không có
+  công tắc. Các chỗ gọi `install_ping.poke` giữ nguyên để gộp bản mới không vướng, nhưng không gửi và không ghi file nào.
+  Bật lại là đổi lời hứa trong `PRIVACY.md`: chủ repo phải đồng ý trước. Chi tiết: `docs/dev/install-count.md`.
+- **Gói trả phí: ẩn hết**, bằng một công tắc `server/shop_switch.py` (`ENABLED = False`). Kho không hiện gói trả phí, menu
+  không có mục khoá, email mua hàng và mã kích hoạt không rời máy. Test phần trả phí tự đặt `shop_switch.ENABLED = True`.
+- **Lời mời tặng sao GitHub: không nạp** `star-nudge.js` và `star-nudge.css` trong `dashboard/index.html`.
 
 ## Hỏi máy chủ phát hành: chỉ `release_feed.py`, 6 tiếng một lần (từ 2026-12-21)
 

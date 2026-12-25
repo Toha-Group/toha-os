@@ -44,6 +44,8 @@ import packs_fetch  # noqa: E402
 import packs_store  # noqa: E402
 import paid_packs  # noqa: E402
 import routes.packs as packs_routes  # noqa: E402
+import shop_switch  # noqa: E402
+shop_switch.ENABLED = True   # this file tests the paid parts; TOHA OS ships with them off (test_no_shop.py)
 
 fails = []
 PID = "toha.business"

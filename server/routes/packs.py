@@ -37,6 +37,7 @@ import packs_fetch
 import packs_store
 import paid_packs
 import license_signin
+import shop_switch
 import localefmt
 import config as cfgmod
 
@@ -599,6 +600,9 @@ def _make_router() -> APIRouter:
             return JSONResponse({"ok": False, "error": localefmt.chu("Mã có dạng JB-XXXX-XXXX",
                                                                     "The code looks like JB-XXXX-XXXX")},
                                 status_code=400)
+        if code and not shop_switch.ENABLED:     # no shop: nothing to activate (clearing an old code still works)
+            return JSONResponse({"ok": False, "error": localefmt.chu("TOHA OS không có gói trả phí",
+                                                                    "TOHA OS has no paid packs")}, status_code=400)
         packs_fetch.save_cloud_code(code)
         return {"ok": True, "code_saved": bool(code)}
 

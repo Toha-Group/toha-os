@@ -45,7 +45,8 @@ check("nút Tặng sao là hàng riêng, không nằm trong cột phiên bản",
   /\.rail-foot \.rf-star \{[^}]*flex: 1 0 100%/.test(CSS));
 check("chữ nút một dòng", /\.rail-foot \.rf-star \{[^}]*white-space: nowrap/.test(CSS));
 check("thanh thu gọn: chỉ còn ngôi sao", /\.rail\.collapsed \.rail-foot \.rf-star-chu \{ display: none; \}/.test(CSS));
-check("index nạp css và js", /\/static\/star-nudge\.css\?v=\d+/.test(IDX) && /\/static\/star-nudge\.js\?v=\d+/.test(IDX));
+// TOHA OS 2026-12-25: không mời tặng sao. Mã để nguyên cho lần gộp bản mới, nhưng trang không nạp.
+check("index KHÔNG nạp css và js của lời mời tặng sao", !/star-nudge/.test(IDX));
 
 // 2. Không làm phiền
 check("không bung khi đang gõ dở hay tab đang ẩn", /function dangBan\(\)/.test(SN) && /document\.hidden/.test(SN));

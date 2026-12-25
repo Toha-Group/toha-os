@@ -36,6 +36,8 @@ os.environ["TOHA_ENABLE_USER_PLUGINS"] = "true"
 
 import locked_slots as ls  # noqa: E402
 import plugin_menu as pm  # noqa: E402
+import shop_switch  # noqa: E402
+shop_switch.ENABLED = True   # this file tests the paid parts; TOHA OS ships with them off (test_no_shop.py)
 
 _fails = []
 

@@ -30,6 +30,7 @@ import sys
 import time
 from typing import Optional
 
+import shop_switch
 from config import STATE_DIR
 
 API_ORIGIN = "https://api.tohaos.invalid"
@@ -218,6 +219,8 @@ async def latest(pid: str, refresh: bool = False, force: bool = False, now: Opti
 
 async def merge(index_packs, refresh: bool = False) -> list:
     """The index entries plus a built-in entry for each built-in id the index does not list."""
+    if not shop_switch.ENABLED:     # no shop: no card that offers to buy, whoever lists it
+        return [g for g in index_packs or [] if not (isinstance(g, dict) and (g.get("paid") or {}).get("product"))]
     out = list(index_packs or [])
     for pid in missing_from(index_packs):
         try:
@@ -235,6 +238,8 @@ async def update_entries(index_packs, installed: dict) -> list:
     """For the update check: the built-in entries of installed packs the index does not list, with a saved code and a
     good latest.json answer. Refused or unreachable: nothing, so no notice."""
     out = []
+    if not shop_switch.ENABLED:
+        return out
     for pid in missing_from(index_packs):
         if pid not in (installed or {}):
             continue

@@ -8,5 +8,8 @@ Bản mới nhất ở trên cùng. Xem ngay trong app tại **Cài đặt → C
 ### Thêm mới
 - **Bản TOHA OS đầu tiên.** Tên, tài liệu và bộ cài mang thương hiệu TOHA.
 - **Cài bằng một câu nói.** Đưa link repo cho Claude Code hoặc Codex rồi nói "cài TOHA OS giúp tôi".
+### Thay đổi
+- **TOHA OS không đếm lượt cài.** Máy không tự gửi thông tin nào về việc bạn đang dùng TOHA.
+- **Không còn nút mua gói và lời mời tặng sao.**
 ### Sửa lỗi
 - **Nhận giọng nói không còn sửa nhầm "tòa nhà", "toa thuốc" hay tên "Thoa" thành TOHA.** Gọi "tô ha ơi" vẫn được hiểu là gọi TOHA.

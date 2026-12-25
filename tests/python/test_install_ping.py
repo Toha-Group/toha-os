@@ -9,10 +9,10 @@ What it pins:
 1. No URL configured: nothing is sent and no file is written.
 2. Once a day: the first pass sends, a second pass the same day sends nothing, the next day sends again.
 3. The payload has exactly the documented fields; the id is random-looking and stable across restarts.
-4. Off: no request at all, no file. Missing key means on.
+4. Off: no request at all, no file. Off is the default, and a missing key is off (TOHA OS, 2026-12-25).
 5. Failures never raise; a slow server never blocks (timeout), and poke() returns at once.
 6. Triggers: the server start (startup hook) and every place that starts a turn (chat turns, background jobs).
-7. PRIVACY.md, the dashboard wording and the settings plumbing say and do what was decided.
+7. PRIVACY.md and the Settings page say what is true: no count, no switch.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
 import http.server
@@ -34,6 +34,9 @@ os.environ["NO_PROXY"] = os.environ["no_proxy"] = "127.0.0.1,localhost"
 import config          # noqa: E402
 import install_ping    # noqa: E402
 import access          # noqa: E402
+
+SHIPPED_DEFAULT = config._DEFAULT.get("install_ping")
+config._DEFAULT["install_ping"] = True   # the mechanism is tested switched on; what TOHA OS ships is checked in 1 and 4
 
 _fails = []
 
@@ -74,7 +77,6 @@ class _Server:
 
 srv = _Server()
 STATE = install_ping._state_path()
-LIVE = "https://api.tohaos.invalid/api/ping"
 _escaped = []
 _real_post = install_ping._post
 
@@ -111,7 +113,7 @@ def wait_pass():
 
 # ---- 1. No URL: nothing is sent, nothing is written ----
 fresh(None)
-check("the shipped constant is the live counting server", install_ping.PING_URL == LIVE)
+check("TOHA OS ships no counting address", install_ping.PING_URL == "")
 check("_paths keeps every test away from it (the override is set, to an empty address)",
       os.environ.get(install_ping.ENV_URL) == "")
 check("an override set to \"\" means no address (self-hosting off, tests)", install_ping.url() == "")
@@ -120,7 +122,9 @@ check("no URL: send_now sends nothing", install_ping.send_now("test") is False)
 check("no URL: no request reached any server", srv.requests == [])
 check("no URL: no state file was written", not STATE.exists())
 os.environ.pop(install_ping.ENV_URL)
-check("with no override the live address is used", install_ping.url() == LIVE)
+check("with no override there is no address, even with the setting on", install_ping.url() == "")
+check("with no override nothing is sent", install_ping.poke("test") is False and install_ping.send_now("test") is False
+      and not STATE.exists())
 os.environ[install_ping.ENV_URL] = ""
 os.environ[install_ping.ENV_URL] = "file:///etc/passwd"
 check("a non-http(s) override is ignored", install_ping.url() == "")
@@ -181,9 +185,11 @@ finally:
 check("paid is false again once the provider is gone", install_ping.payload("0" * 32)["paid"] is False)
 
 # ---- 4. The switch ----
-check("missing key means on", install_ping.enabled({}) is True)
+check("missing key means off", install_ping.enabled({}) is False)
+check("only an explicit true is on", install_ping.enabled({"install_ping": True}) is True
+      and install_ping.enabled({"install_ping": "yes"}) is False)
 check("install_ping false means off", install_ping.enabled({"install_ping": False}) is False)
-check("the settings default is on", config._DEFAULT.get("install_ping") is True)
+check("the settings default is off", SHIPPED_DEFAULT is False)
 fresh(srv.url)
 real_read = config.read_settings
 config.read_settings = lambda: {"install_ping": False}
@@ -336,29 +342,15 @@ check("the count is not tied to the update check", "install_ping" not in
 
 # ---- 7. Wording and plumbing ----
 privacy = (ROOT / "PRIVACY.md").read_text(encoding="utf-8")
-check("PRIVACY.md names the switch and where it is", "**Count this install**" in privacy and "**Settings**" in privacy)
-check("PRIVACY.md names the counting server address", "`https://api.tohaos.invalid/api/ping`" in privacy)
-check("PRIVACY.md says 12 months", "12 months" in privacy)
-check("PRIVACY.md says no IP address is stored", "does not store your IP address" in privacy)
-check("PRIVACY.md says on by default", "on by default" in privacy)
-check("PRIVACY.md says once a day", "once a day" in privacy)
-check("PRIVACY.md lists the three fields", all(f'"{f}"' in privacy for f in install_ping.FIELDS))
-check("PRIVACY.md says nothing is sent when off", "Off means nothing is sent at all" in privacy)
-check("PRIVACY.md no longer promises no tracking of any kind", "no tracking of any kind" not in privacy)
+check("PRIVACY.md says installs are not counted", "TOHA does not count installs" in privacy)
+check("PRIVACY.md describes no counting server and no switch",
+      "/api/ping" not in privacy and "Count this install" not in privacy)
 for name in ("before-install.en.txt", "before-install.vi.txt"):
     page = (ROOT / "packaging" / "windows" / name).read_text(encoding="utf-8-sig")
     check(f"{name} no longer promises no tracking", "no tracking" not in page and "Không theo dõi" not in page)
 
-vi = json.loads((ROOT / "dashboard" / "i18n" / "vi.json").read_text(encoding="utf-8"))
-en = json.loads((ROOT / "dashboard" / "i18n" / "en.json").read_text(encoding="utf-8"))
-check("vi label", vi.get("settings.install_count") == "Thống kê số máy dùng TOHA")
-check("en label", en.get("settings.install_count") == "Count this install")
-check("vi explanation", vi.get("settings.install_count_info") == (
-    "Mỗi ngày TOHA gửi một mã ngẫu nhiên, số phiên bản và việc có đang dùng gói trả phí hay không, để chúng tôi "
-    "biết có bao nhiêu máy đang cài TOHA. Không gửi tên, nội dung trò chuyện, file hay dữ liệu nào của bạn."))
-check("en explanation", en.get("settings.install_count_info") == (
-    "Once a day TOHA sends a random ID, its version number and whether a paid add-on is active, so we know "
-    "how many machines run TOHA. No names, chats, files or any of your data are sent."))
+page = (ROOT / "dashboard" / "console-settings.js").read_text(encoding="utf-8")
+check("the Settings page draws no count switch", "install_count" not in page and "install_ping:" not in page)
 check("the Settings save route stores the switch (section general)",
       re.search(r'if "install_ping" in patch:[^\n]*\n\s+cfg\["install_ping"\] = bool\(patch\["install_ping"\]\)', main_src)
       is not None)
@@ -370,7 +362,6 @@ for f in (SERVER / "install_ping.py", ROOT / "PRIVACY.md", ROOT / "docs" / "dev"
     check(f"{f.name} has no em or en dash", "\u2014" not in t and "\u2013" not in t)
 
 check("no request ever left for an address other than the local stand-in", _escaped == [], _escaped)
-check("the live address was never called", LIVE not in _escaped)
 
 print()
 if _fails:

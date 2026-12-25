@@ -1,7 +1,11 @@
-# Daily install count (E5b, decided 2026-12-14)
+# Daily install count (off in TOHA OS since 2026-12-25)
 
-How many machines run TOHA, and how many of them are paid installs. Code: `server/install_ping.py`. User-facing text:
-`PRIVACY.md`, section "Daily install count".
+TOHA OS counts no installs: `install_ping.PING_URL` is `""`, the setting `install_ping` is `false`, and the Settings page
+has no switch. Nothing is sent and no file is written. Code: `server/install_ping.py`.
+
+The mechanism stays in the code, unused. The rest of this page says what it would do for someone who runs an own counting
+server and sets both `TOHA_INSTALL_PING_URL` and `install_ping: true`. Shipping it on again changes what `PRIVACY.md`
+promises: the repo owner decides that first.
 
 ## What is sent
 
@@ -36,12 +40,10 @@ redirect followed. The request goes through the machine's proxy (`HTTPS_PROXY` /
   failure in one UTC day, waits for the next UTC day instead. A pass that finds the switch off waits ten minutes before it
   looks again (the Settings save clears that wait).
 
-## The switch
+## The setting
 
-Settings key `install_ping`, default `true`. The owner changes it with the switch at the bottom of the Settings page
-(General tab, next to the version), saved through `POST /settings` section `general` (owner only). Members never see
-it: the member dashboard has no Settings page. Off means no request at all, not even an "off" message, and no file is
-written.
+Settings key `install_ping`, default `false`. Only an explicit `true` is on. It is saved through `POST /settings` section
+`general` (owner only). Off means no request at all, not even an "off" message, and no file is written.
 
 ## Where the state lives
 
@@ -51,10 +53,8 @@ updates; deleting the file makes a new one.
 
 ## The address
 
-`install_ping.PING_URL` is `https://api.tohaos.invalid/api/ping`, the counting server (task CL8, live since 2026-12-18).
-The environment variable `TOHA_INSTALL_PING_URL` replaces it whenever it is set, even to an empty value: a
-self-hosted counter, a local stand-in for tests, or `""` for no address (nothing sent, no file written). Only `http://`
-and `https://` addresses are used.
+`install_ping.PING_URL` is `""`: TOHA OS has no counting server. The environment variable `TOHA_INSTALL_PING_URL` gives an
+address: a self-hosted counter, or a local stand-in for tests. Only `http://` and `https://` addresses are used.
 
 Tests never reach the real server: `tests/python/_paths.py` and `tests/run.py` set `TOHA_INSTALL_PING_URL=""` for
 every test file, and `test_install_ping.py` points it at a local server and refuses any other address in its sender.

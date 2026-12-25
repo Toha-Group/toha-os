@@ -28,6 +28,8 @@ import time
 
 import httpx
 
+import shop_switch
+
 CLOUD_HOST = "api.tohaos.invalid"
 BASE_URL = "https://" + CLOUD_HOST + "/api/activate/"
 ACTIONS = ("start", "verify", "move", "handoff")
@@ -174,6 +176,8 @@ def _read_answer(action: str, status: int, data) -> dict:
 
 async def call(action: str, fields: dict) -> dict:
     """One sign-in step. `fields` is already checked by the route. The local limit is checked here."""
+    if not shop_switch.ENABLED:     # no shop: the email or code stays on this machine
+        return _fail("failed")
     wait = throttle(action)
     if wait:
         return _fail("throttled", retry_after=wait)

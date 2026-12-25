@@ -1,5 +1,9 @@
 """Daily install count: how many machines run TOHA (E5b, decided 2026-12-14).
 
+TOHA OS ships with this OFF and with no address (2026-12-25): PING_URL is "" and the setting is False, so nothing is
+sent and no file is written. There is no switch on the Settings page. Only someone who runs an own counting server and
+sets both TOHA_INSTALL_PING_URL and `install_ping: true` gets the behaviour described below.
+
 What is sent, and nothing else (also in PRIVACY.md and docs/dev/install-count.md):
 
     {"id": "<32 random hex characters>", "version": "0.758.0", "paid": false}
@@ -17,16 +21,15 @@ agent pulse, a webhook run or AI triage). Not in turn_context.bind itself: that 
 (improvement_claude.PROFILE_SOURCES). It is not tied to the update check, which only runs when someone opens the
 dashboard.
 
-On by default. The owner turns it off with the switch at the bottom of the Settings page (settings key
-`install_ping`). Off means nothing is sent at all, not even an "off" signal, and no file is written.
+Off by default (settings key `install_ping`). Off means nothing is sent at all, not even an "off" signal, and no file is
+written.
 
 Sending runs on a daemon thread with a short timeout, so it never blocks a turn or the start, and it never raises.
 The request goes through the machine's proxy settings (HTTPS_PROXY / NO_PROXY, as urllib reads them), carries no
 cookie and no authorization header, follows no redirect, and its User-Agent is only the app name and version.
 
-The counting server (task CL8, https://api.tohaos.invalid/api/ping) stores no IP address and deletes everything older
-than 12 months, keeping only daily totals with no ids. It accepts exactly the three fields above as JSON (at most 256
-bytes), answers 204 and rate-limits per address, so the once-a-day rule stays on the client.
+A counting server gets exactly the three fields above as JSON (at most 256 bytes). The once-a-day rule stays on the
+client.
 
 TOHA_INSTALL_PING_URL overrides the address when it is SET, even to "": a self-hosted counter, a local server for
 tests, or "" for no address at all (then nothing is sent and no file is written). The test runner sets it to "" for
@@ -45,11 +48,11 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-# The counting server (CL8), live since 2026-12-18. See docs/dev/install-count.md for what it keeps.
-PING_URL = "https://api.tohaos.invalid/api/ping"
+# TOHA OS has no counting server: no address, nothing is sent. See docs/dev/install-count.md.
+PING_URL = ""
 ENV_URL = "TOHA_INSTALL_PING_URL"   # set (even to "") = used instead of PING_URL
 
-SETTING = "install_ping"          # settings.json key, default True (config._DEFAULT)
+SETTING = "install_ping"          # settings.json key, default False (config._DEFAULT)
 STATE_FILE = "install_ping.json"  # {"id": ..., "day": "YYYY-MM-DD"} in STATE_DIR
 TIMEOUT_S = 5.0                   # one request, never longer
 RETRY_AFTER_S = 3600              # a failed send is tried again on activity an hour later, not on every turn
@@ -82,12 +85,12 @@ def url() -> str:
 
 
 def enabled(cfg=None) -> bool:
-    """The owner's switch (Settings, bottom of the page). Missing key = on. Unreadable settings = off."""
+    """The setting. Only an explicit true is on: a missing key and unreadable settings are off."""
     try:
         if cfg is None:
             import config
             cfg = config.read_settings()
-        return cfg.get(SETTING, True) is not False
+        return cfg.get(SETTING, False) is True
     except Exception:  # noqa: BLE001 - when in doubt, send nothing
         return False
 

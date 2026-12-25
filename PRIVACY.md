@@ -1,23 +1,14 @@
 # Privacy policy
 
-TOHA OS is software you install and run yourself, on your own computer or server. There is no TOHA OS cloud service and no TOHA OS account. The developer does not receive your notes, your chats, your files, your settings or anything about how you use the app beyond the daily install count. The one thing TOHA sends about itself on its own is the daily install count described below, which is on by default and has a switch to turn it off.
+TOHA OS is software you install and run yourself, on your own computer or server. There is no TOHA OS cloud service and no TOHA OS account. The developer does not receive your notes, your chats, your files, your settings or anything about how you use the app. TOHA does not count installs and sends nothing about itself.
 
-**This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it, with one exception: the daily install count below, which is on by default and is turned off with one switch in Settings.**
+**This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.**
 
 ## What stays on your machine
 
 Everything TOHA stores: your brain (notes, memory, wiki), chat history, settings, connection tokens and API keys. They live in the install folder (`TohaOS` in your user folder for the desktop installers). API keys and tokens are encrypted in `settings.json` with a key that stays on that machine.
 
-No analytics, no crash reports, no advertising identifiers. The only signal TOHA sends about itself is the daily install count.
-
-## Daily install count (on by default)
-
-So that we know how many machines run TOHA, TOHA sends one small message to the TOHA OS counting server at `https://api.tohaos.invalid/api/ping`. It is on by default and starts without asking at install.
-
-- **What is sent:** a random ID made on this machine the first time it is needed (a random string, not taken from your hardware, your account or anything else), the TOHA version number, and one yes or no: whether a permission add-on (a plugin that manages other people's accounts) is active, which tells a free install from a paid one. As JSON: `{"id": "<32 random characters>", "version": "0.758.0", "paid": false}`. Nothing else: no names, no chats, no files, no settings and none of your data.
-- **How often:** at most once a day, when the server starts or when TOHA does real work (a chat turn or a background job).
-- **How to turn it off:** the **Count this install** switch at the bottom of the **Settings** page, next to the version number. Off means nothing is sent at all, not even a message saying it is off.
-- **What the counting server keeps:** it does not store your IP address, it keeps only daily totals without any IDs, and it deletes everything older than 12 months.
+No analytics, no install count, no crash reports, no advertising identifiers.
 
 ## What TOHA downloads on its own
 
@@ -25,6 +16,7 @@ To tell you that an update exists, TOHA reads public files over HTTPS. These req
 
 - **TOHA's code address** (`git.tohaos.invalid`, which passes the request to GitHub, GitLab or Cloudflare R2, whichever answers): the current version number, the changelog, community announcements, the catalog of the add-on store and, when you press **Update**, the new release.
 - **PyPI** (`pypi.org`): the latest version number of the Claude Agent SDK.
+- **A public IP lookup** (`api.ipify.org`, or `ifconfig.me` or `icanhazip.com` when it does not answer): opening the dashboard asks what this machine's public IP address is, to check the domain name you point at it. Nothing else is sent.
 
 TOHA OS itself is updated only when you press **Update**. The AI command-line tools are different: once a day TOHA runs the vendor's own update command for Claude Code and Antigravity CLI, and takes a newer Claude Agent SDK from PyPI, so that new models and security fixes arrive. The Claude part has a switch on the Models page (or `TOHA_CLAUDE_AUTO_UPDATE=0`); `TOHA_AGY_AUTO_UPDATE=0` turns the Antigravity part off.
 

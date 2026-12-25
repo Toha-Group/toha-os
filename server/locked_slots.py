@@ -31,6 +31,8 @@ import sys
 from typing import Iterable, List, Optional
 from urllib.parse import urlparse
 
+import shop_switch
+
 # slot id -> where the locked item sits and which Store pack unlocks it. `after` is the app page it follows in its
 # group; `icon` a Lucide name of dashboard/icons.manifest.json.
 SLOTS = {
@@ -126,6 +128,8 @@ def set_notify(slot: str, on: bool) -> None:
 def locked(items: Iterable[dict], packs=None) -> List[dict]:
     """The locked items the owner's menu draws: every known slot no loaded plugin item unlocks, with its page state.
     `packs` is the Store catalog; left out, the cached one (no network)."""
+    if not shop_switch.ENABLED:     # no shop: the menu never points at something to buy
+        return []
     done = unlocked_by(items)
     todo = [s for s in SLOTS if s not in done]
     if not todo:

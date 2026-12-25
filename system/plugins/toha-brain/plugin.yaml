@@ -1,0 +1,23 @@
+name: Bộ não nhóm
+name_en: "Group Brain"
+slug: toha-brain
+version: 1.0.0
+description: Tự động lưu tin nhắn từ nhóm Zalo và Telegram được chọn thành ghi chú Obsidian gồm việc cần làm, quyết định, kiến thức và khách hàng, luôn dẫn nguồn về tin gốc.
+description_en: "Automatically archives selected Zalo and Telegram group chats and distills tasks, decisions, knowledge, and customer notes into your Obsidian brain with source links."
+author: TOHA (bundled)
+enabled: true
+min_mode: safe
+page: ""
+menu:
+  label: nav_title
+  icon: brain
+  group: bo_nao
+  page: ""
+strings:
+  vi:
+    nav_title: "Bộ não nhóm"
+  en:
+    nav_title: "Group Brain"
+tools:
+  - toha_brain_search
+hooks: []

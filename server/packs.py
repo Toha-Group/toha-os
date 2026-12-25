@@ -111,8 +111,9 @@ def tat_het() -> bool:
 
 
 def _app_version() -> str:
+    # Gói khai phiên bản tối thiểu theo số của bản nền (0.x), không theo số của TOHA OS (1.x).
     try:
-        return (PROJECT_ROOT / "VERSION").read_text(encoding="utf-8").strip()
+        return (PROJECT_ROOT / "BASE_VERSION").read_text(encoding="utf-8").strip()
     except OSError:
         return ""
 

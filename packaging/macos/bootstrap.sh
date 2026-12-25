@@ -17,7 +17,7 @@
 set -u
 
 TOHA_HOME="${TOHA_HOME:-$HOME/TohaOS}"
-REPO="${TOHA_REPO:-https://git.tohaos.invalid/toha-os.git}"
+REPO="${TOHA_REPO:-https://github.com/toha-group/toha-os.git}"
 BRANCH="${TOHA_BRANCH:-main}"
 
 CYAN='\033[0;36m'; GREEN='\033[0;32m'; YELLOW='\033[0;33m'; RED='\033[0;31m'; NC='\033[0m'
@@ -99,6 +99,8 @@ else
 fi
 
 # ---------------------------------------------------------------- [D] install.sh
+# No keyboard (an AI agent runs this): let the owner set the password in the browser, so it never shows up in a chat.
+[ -t 0 ] || export TOHA_SETUP_IN_BROWSER=1
 step D "Cai Node, cac bo nao AI, thu vien va tu khoi dong (vai phut)"
 cd "$TOHA_HOME" || fail "Khong vao duoc $TOHA_HOME"
 bash ./install.sh || fail "install.sh bao loi, doc cac dong phia tren."

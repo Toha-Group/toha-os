@@ -58,7 +58,8 @@ def anchors(text: str) -> set:
 
 
 langs = sorted(p.name for p in (R / "docs" / "i18n").iterdir() if p.is_dir() and p.name not in ct.HAND_KEPT)
-check("there are machine-translated languages", len(langs) >= 3, str(langs))
+# TOHA OS ships Vietnamese and English only, both written by hand.
+check("no machine-translated language is shipped", not langs, str(langs))
 
 readme_en = (R / "README.md").read_text(encoding="utf-8")
 quick_en = (R / "QUICKSTART.en.md").read_text(encoding="utf-8")

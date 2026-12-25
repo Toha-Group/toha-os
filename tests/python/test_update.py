@@ -389,7 +389,7 @@ main._NOTIFICATION_CACHE.update({"at": 0.0, "data": None})
 _notifications = _aio.run(main.notifications_info())
 check("/notifications hợp nhất dữ liệu", _notifications.get("unified") is True)
 check("/notifications có tin cộng đồng local", any(
-    x.get("id") == "community-notification-inbox-launch"
+    x.get("id") == "community-toha-os-welcome"
     for x in _notifications.get("items", [])
 ))
 check("/notifications có release tự động", any(

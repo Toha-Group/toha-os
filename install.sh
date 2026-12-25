@@ -230,8 +230,15 @@ esac
 if ! command -v claude >/dev/null 2>&1; then
   log "Installing Claude Code CLI globally via npm..."
   if ! npm install -g @anthropic-ai/claude-code >/dev/null 2>&1; then
-    warn "global npm install needs sudo; retrying..."
-    $SUDO npm install -g @anthropic-ai/claude-code
+    if [ -t 0 ] || [ -z "$SUDO" ] || $SUDO -n true 2>/dev/null; then
+      warn "global npm install needs sudo; retrying..."
+      $SUDO npm install -g @anthropic-ai/claude-code
+    else
+      # Nobody can type a sudo password (an AI agent runs this): install into the home folder instead.
+      warn "global npm folder needs sudo; installing into ~/.local instead..."
+      npm install -g --prefix "$HOME/.local" @anthropic-ai/claude-code >/dev/null
+      export PATH="$HOME/.local/bin:$PATH"
+    fi
   fi
 fi
 ok "Claude CLI $(claude --version 2>/dev/null || echo installed)"
@@ -249,7 +256,10 @@ cai_them_cli() {   # <gói npm> <tên binary> <tên hiển thị>
   # Codex supplies the live model catalog; an installed old CLI must be upgraded.
   if [ "$2" != "codex" ] && command -v "$2" >/dev/null 2>&1; then return 0; fi
   log "Installing $3 globally via npm (best-effort)..."
-  if npm install -g "$1" >/dev/null 2>&1 || $SUDO npm install -g "$1" >/dev/null 2>&1; then
+  local lai="$SUDO"; [ -t 0 ] || lai="${SUDO:+$SUDO -n}"   # no keyboard: never wait for a sudo password
+  if npm install -g "$1" >/dev/null 2>&1 || $lai npm install -g "$1" >/dev/null 2>&1 \
+     || npm install -g --prefix "$HOME/.local" "$1" >/dev/null 2>&1; then
+    export PATH="$HOME/.local/bin:$PATH"
     ok "$3 $("$2" --version 2>/dev/null || echo installed)"
   else
     warn "Could not install $3 - that engine will not show on the Models page. Install it by hand: npm i -g $1"
@@ -375,7 +385,11 @@ if _env_has TOHA_ADMIN_PASSWORD; then
 else
   ADMIN_USER="admin"
   ADMIN_PW=""
-  if [ -t 0 ]; then
+  if [ ! -t 0 ] && [ "${TOHA_SETUP_IN_BROWSER:-0}" = "1" ] && [ "$(uname -s)" = "Darwin" ]; then
+    # An AI agent runs this for the owner of a personal Mac: a generated password would land in that chat. The server
+    # only listens on 127.0.0.1 there, so the welcome screen asks for the account, as it does on Windows.
+    ADMIN_USER=""
+  elif [ -t 0 ]; then
     echo ""
     log "TOHA admin account (required: the AI brain runs with full rights on this machine):"
     read -rp "  Username [admin]: " AU || true
@@ -395,10 +409,14 @@ else
     # bỏ trống là đẩy người dùng về đúng cái màn đọc-log mà bước này sinh ra để xoá đi.
     ADMIN_PW="$(_gen_pw)"; ADMIN_PW_SINH="$ADMIN_PW"
   fi
-  _env_set TOHA_ADMIN_USER "$ADMIN_USER"
-  _env_set TOHA_ADMIN_PASSWORD "$ADMIN_PW"
-  chmod 600 .env
-  ok "Admin account saved in .env"
+  if [ -n "$ADMIN_USER" ]; then
+    _env_set TOHA_ADMIN_USER "$ADMIN_USER"
+    _env_set TOHA_ADMIN_PASSWORD "$ADMIN_PW"
+    chmod 600 .env
+    ok "Admin account saved in .env"
+  else
+    ok "Create the admin account on the welcome screen in the browser"
+  fi
 fi
 
 # --- 7c. Xác thực 2 lớp: HỎI ở đây, BẬT ở trình duyệt ---

@@ -28,7 +28,7 @@
 # ============================================================
 param(
   [string]$Dir = (Join-Path $env:USERPROFILE "TohaOS"),
-  [string]$Repo = "https://git.tohaos.invalid/toha-os.git",
+  [string]$Repo = "https://github.com/toha-group/toha-os.git",
   [string]$Branch = "main",
   [string]$LogFile = "",
   [switch]$SkipCli,   # passed on to install.ps1: no third-party CLI installers (wizard task unticked)

@@ -388,8 +388,8 @@ def _entry(name, version):
 
 
 for rel, txt in (("dashboard/ai-share-slot.js", (ROOT / "dashboard/ai-share-slot.js").read_text(encoding="utf-8")),
-                 ("CHANGELOG.md 0.795.0", _entry("CHANGELOG.md", "0.795.0")),
-                 ("CHANGELOG.en.md 0.795.0", _entry("CHANGELOG.en.md", "0.795.0"))):
+                 ("CHANGELOG.md", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")),
+                 ("CHANGELOG.en.md", (ROOT / "CHANGELOG.en.md").read_text(encoding="utf-8"))):
     check(f"{rel} is there", bool(txt.strip()))
     check(f"{rel} names no TOHA Business version", "0.10" not in txt and "0.9." not in txt)
 

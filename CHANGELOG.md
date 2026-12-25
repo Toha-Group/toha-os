@@ -1,0 +1,12 @@
+# Nhật ký cập nhật
+
+***Tiếng Việt** · [English](CHANGELOG.en.md)*
+
+Bản mới nhất ở trên cùng. Xem ngay trong app tại **Cài đặt → Cập nhật**.
+
+## [1.0.0] - 2026-12-25
+### Thêm mới
+- **Bản TOHA OS đầu tiên.** Tên, tài liệu và bộ cài mang thương hiệu TOHA.
+- **Cài bằng một câu nói.** Đưa link repo cho Claude Code hoặc Codex rồi nói "cài TOHA OS giúp tôi".
+### Sửa lỗi
+- **Nhận giọng nói không còn sửa nhầm "tòa nhà", "toa thuốc" hay tên "Thoa" thành TOHA.** Gọi "tô ha ơi" vẫn được hiểu là gọi TOHA.

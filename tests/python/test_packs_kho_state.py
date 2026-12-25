@@ -309,14 +309,15 @@ with tempfile.TemporaryDirectory() as _td:
         env={**os.environ, "TOHA_STATE_DIR": _td, "PYTHONIOENCODING": "utf-8"})
     _dong = [x.strip() for x in (_r.stdout or "").splitlines() if x.strip()]
 
-_that = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-check("đặt TOHA_STATE_DIR đi chỗ khác thì VẪN đọc được VERSION",
+# TOHA OS: gói khai mốc tối thiểu theo số của bản nền, nên so với BASE_VERSION.
+_that = (ROOT / "BASE_VERSION").read_text(encoding="utf-8").strip()
+check("đặt TOHA_STATE_DIR đi chỗ khác thì VẪN đọc được BASE_VERSION",
       len(_dong) >= 1 and _dong[0] == _that)
 check("nên gói khai compat vẫn cài được, không chết ở bước validate",
       len(_dong) >= 2 and _dong[1] == "True")
 
-check("VERSION đọc từ cây mã nguồn, không phải từ thư mục state",
-      (packs.PROJECT_ROOT / "VERSION").is_file())
+check("BASE_VERSION đọc từ cây mã nguồn, không phải từ thư mục state",
+      (packs.PROJECT_ROOT / "BASE_VERSION").is_file())
 check("neo giống hệt các module khác trong server",
       packs.PROJECT_ROOT.resolve() == (SERVER / "..").resolve())
 # Canary: chặn đúng cái pattern đã gây ra lỗi, để không ai vô tình viết lại.

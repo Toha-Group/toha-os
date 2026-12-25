@@ -19,9 +19,9 @@ import voice_brain  # noqa: E402
 class TenToha(unittest.TestCase):
     def test_cau_that_cua_nguoi_dung(self):
         tv = nghe_sua.vocabulary({})
-        self.assertEqual(nghe_sua.sua("Ok bây giờ giọng nói chắc là tốt rồi đúng không David", tv),
-                         "Ok bây giờ giọng nói chắc là tốt rồi đúng không TOHA")
-        self.assertEqual(nghe_sua.sua("David ơi", tv), "TOHA ơi")
+        self.assertEqual(nghe_sua.sua("Ok bây giờ giọng nói chắc là tốt rồi đúng không tô ha ơi", tv),
+                         "Ok bây giờ giọng nói chắc là tốt rồi đúng không TOHA ơi")
+        self.assertEqual(nghe_sua.sua("tô ha ơi", tv), "TOHA ơi")
         # Người thứ ba và câu không có tên thì để yên.
         self.assertEqual(nghe_sua.sua("nhắn cho David là mai họp", tv), "nhắn cho David là mai họp")
         self.assertEqual(nghe_sua.sua("Em phải trả lời vâng", tv), "Em phải trả lời vâng")

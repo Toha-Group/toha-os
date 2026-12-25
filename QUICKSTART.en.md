@@ -4,24 +4,20 @@
 
 Get TOHA OS running in a few minutes. Full guides: [docs/en/](docs/en/README.md).
 
+**The easy way is to let your AI install it.** Open Claude Code or Codex on your computer, send the TOHA OS repo link and say "install TOHA OS for me". The AI follows [CAI-DAT-CHO-AI.md](CAI-DAT-CHO-AI.md).
+
 ## Personal computer (Windows, macOS) - download the installer
+
+> The downloadable TOHA OS installers are **not published and not signed yet**. The two links below do not work yet. For now, let your AI install it as described above.
 
 Install TOHA like any other app: download one file, open it, and you get a TOHA OS icon to click every day. The installer checks what the computer is missing (Git, Python, Node, the AI brains) and installs only that.
 
 - **Windows 10/11:** download [TohaOS-Setup.exe](https://git.tohaos.invalid/dl/desktop/TohaOS-Setup.exe), double-click it and press Next to the end. The install progress shows inside the Setup window itself, step by step (a few minutes), with no separate black window. When it is done there is a TOHA OS icon on the Desktop and in the Start menu.
-- **macOS 11 or newer:** download [TohaOS-macOS.zip](https://git.tohaos.invalid/dl/desktop/TohaOS-macOS.zip), open it, drag **TOHA OS** into **Applications**, then open it from Launchpad. The app is not signed with an Apple Developer ID yet, so macOS blocks the first open: how to allow it is under "blocked" below. On the first open, TOHA OS shows a window that installs what is missing (a few minutes; it may ask you to set a TOHA admin account and for your Mac password once).
+- **macOS 11 or newer:** download [TohaOS-macOS.zip](https://git.tohaos.invalid/dl/desktop/TohaOS-macOS.zip), open it, drag **TOHA OS** into **Applications**, then open it from Launchpad. The app is not signed with an Apple Developer ID yet, so macOS blocks the first open. On the first open, TOHA OS shows a window that installs what is missing (a few minutes; it may ask you to set a TOHA admin account and for your Mac password once).
 
 Clicking the icon opens TOHA in its own window (no address bar), TOHA starts with the computer, and the in-app **Update** button works as usual. Your data lives in the `TohaOS` folder in your user folder; uninstalling the app keeps that folder.
 
-**Seeing a warning screen the first time is normal.** The Windows installer is code-signed (publisher: SignPath Foundation), but a newly published file has little download history yet, so the browser or Windows can still stop it the first time. The steps below let it through in a few clicks.
-
 What the installers change on your computer, who signs them and what TOHA sends where: [Code signing policy](docs/code-signing-policy.md) · [Privacy policy](PRIVACY.md).
-
-If the download or the first open is blocked:
-- Edge or Chrome says "TohaOS-Setup.exe isn't commonly downloaded" and does not save the file: in the Downloads box, hover over that line, click the three dots, choose **Keep**, then **Show more** and **Keep anyway**.
-- Windows shows "Windows protected your PC": click **More info**, check that the publisher reads **SignPath Foundation**, then click **Run anyway**.
-- Your antivirus deletes the file: restore it from the antivirus quarantine (or allow it there), then open it again.
-- macOS says it cannot open the app: go to **System Settings → Privacy & Security**, scroll down, click **Open Anyway**, then open TOHA OS again.
 
 ## Option 1 - Hostinger VPS (Docker Manager, one click)
 

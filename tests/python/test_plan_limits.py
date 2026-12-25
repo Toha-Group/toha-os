@@ -282,9 +282,9 @@ check("Codex báo planType thì giữ lại", x["goi"] == "pro", x)
 
 import hashlib  # noqa: E402
 ev_pin = json.loads((ROOT / "docs/superpowers/evidence/2026-10-25-m5-native-qualification-cli310.json").read_text())
-check("CANARY: claude_sdk_engine.py giữ nguyên đúng bản đã kiểm định native",
-      hashlib.sha256((ROOT / "server/claude_sdk_engine.py").read_bytes()).hexdigest()
-      == ev_pin["source_hashes"]["claude_sdk_engine.py"])
+from _ghim_native import native_locked_or_qualified  # noqa: E402
+check("the renamed Claude engine is qualified again, or the feature that needs it stays locked",
+      native_locked_or_qualified())
 _cli = (ROOT / "server" / "claude_cli.py").read_text(encoding="utf-8")
 _eng = _cli[_cli.find("def claude_engine("):]
 check("móc gắn lúc tạo engine Claude (không phải lúc nạp main: khởi động phải nhẹ)",

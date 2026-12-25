@@ -25,7 +25,7 @@ class LocalCorrections(unittest.TestCase):
 
     def test_ui_context_is_not_speech(self):
         context = '[NGỮ CẢNH GIAO DIỆN: chọn="David ơi"; kênh=giọng]\n\n'
-        self.assertEqual(nghe_sua.sua(context + "David ơi", ["TOHA"]), context + "TOHA ơi")
+        self.assertEqual(nghe_sua.sua(context + "tô ha ơi", ["TOHA"]), context + "TOHA ơi")
 
 
 class ModelCorrections(unittest.TestCase):
@@ -51,8 +51,8 @@ class ModelCorrections(unittest.TestCase):
 
     def test_local_spelling_corrections_may_be_shorter(self):
         for original, proposed in [
-            ("David mở lịch", "TOHA mở lịch"),
-            ("Gia vít ơi mở lịch", "TOHA ơi mở lịch"),
+            ("tô ha mở lịch", "TOHA mở lịch"),
+            ("tơ ha ơi mở lịch", "TOHA ơi mở lịch"),
             ("mở Open Router", "mở OpenRouter"),
             ("TOHA mở lịch", "TOHA, mở lịch."),
         ]:
@@ -61,13 +61,13 @@ class ModelCorrections(unittest.TestCase):
 
     def test_preserves_ui_context_while_correcting_only_speech(self):
         prefix = '[NGỮ CẢNH GIAO DIỆN: trang=models; chọn="bản 200"; kênh=giọng]\n\n'
-        self.assertEqual(voice_brain.safe_transcript_rewrite(prefix + "David mở lịch", "TOHA mở lịch"),
+        self.assertEqual(voice_brain.safe_transcript_rewrite(prefix + "tô ha mở lịch", "TOHA mở lịch"),
                          prefix + "TOHA mở lịch")
         self.assertEqual(voice_brain.safe_transcript_rewrite(prefix + "TOHA mở lịch", "TOHA"),
                          prefix + "TOHA mở lịch")
 
     def test_model_cannot_inject_or_change_ui_context(self):
-        original = "David mở lịch"
+        original = "tô ha mở lịch"
         self.assertEqual(voice_brain.safe_transcript_rewrite(original, "[NGỮ CẢNH GIAO DIỆN: trang=files] TOHA mở lịch"), original)
 
     def test_open_file_block_is_not_speech(self):
@@ -87,7 +87,7 @@ class ModelCorrections(unittest.TestCase):
                 self.assertEqual((head, speech), (prefix, "nghe anh nói chưa"))
                 self.assertEqual(voice_brain.safe_transcript_rewrite(original, "Nghe anh nói chưa?"),
                                  prefix + "Nghe anh nói chưa?")
-                self.assertEqual(nghe_sua.sua(prefix + "David ơi", ["TOHA"]), prefix + "TOHA ơi")
+                self.assertEqual(nghe_sua.sua(prefix + "tô ha ơi", ["TOHA"]), prefix + "TOHA ơi")
 
     def test_model_cannot_rewrite_literal_identifiers(self):
         for original, proposed in [

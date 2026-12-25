@@ -101,19 +101,19 @@ class VoiceTurnIntegrity(unittest.IsolatedAsyncioTestCase):
         self.assertFalse([f for f in frames if f.get('bo_qua')])
 
     async def test_spelling_correction_cannot_replace_newer_message(self):
-        messages, frames, _, ui = await self.run_turn('David ơi', ['TOHA_NGHE: TOHA ơi\nEm đây anh.'], append_new='câu mới')
-        self.assertEqual(messages, ['David ơi', 'câu mới'])
+        messages, frames, _, ui = await self.run_turn('tô ha ơi', ['TOHA_NGHE: TOHA ơi\nEm đây anh.'], append_new='câu mới')
+        self.assertEqual(messages, ['tô ha ơi', 'câu mới'])
         self.assertFalse([f for f in frames if f['type'] == 'user_text'])
         self.assertFalse(ui)
 
     async def test_grounded_context_repair_updates_bubble_with_raw(self):
         # 0.64.38: sửa từ nghe nhầm có căn cứ về âm được nhận, và không âm thầm.
         prefix = '[NGỮ CẢNH GIAO DIỆN: trang=chat]\n\n'
-        messages, frames, fallbacks, _ = await self.run_turn(prefix + 'David ơi', ['TOHA_NGHE: TOHA ơi\n', 'Em đây anh.'])
+        messages, frames, fallbacks, _ = await self.run_turn(prefix + 'tô ha ơi', ['TOHA_NGHE: TOHA ơi\n', 'Em đây anh.'])
         self.assertEqual(messages, [prefix + 'TOHA ơi'])
         corrected = [f for f in frames if f['type'] == 'user_text']
         self.assertEqual(corrected[0]['text'], 'TOHA ơi')
-        self.assertEqual(corrected[0]['raw'], 'David ơi')
+        self.assertEqual(corrected[0]['raw'], 'tô ha ơi')
         self.assertFalse(fallbacks)
 
     async def test_meaning_change_is_rejected(self):

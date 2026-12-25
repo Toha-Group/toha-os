@@ -21,39 +21,39 @@ def check(name, cond):
         _fails.append(name)
 
 
-TV = ["TOHA"]
+# Các ca so âm dùng tên mẫu "Davis": tên TOHA không đi qua lớp so âm (xem mục TOHA bên dưới).
+TV = ["Davis"]
 S = lambda s, tv=TV: nghe_sua.sua(s, tv)   # noqa: E731
 
-# ---- 1. Khoá âm: những cách máy nghe hay chép "TOHA" phải về cùng một khoá ----
-for w in ("TOHA", "David", "Davis", "Jarvis", "Gia vít", "Ja vịt", "Đa vít", "tohat"):
-    check(f"khoá âm của {w!r} trùng TOHA", nghe_sua.khoa_am(w) == nghe_sua.khoa_am("TOHA"))
-check("Java KHÔNG trùng khoá TOHA", nghe_sua.khoa_am("Java") != nghe_sua.khoa_am("TOHA"))
+# ---- 1. Khoá âm: những cách máy nghe hay chép "Davis" phải về cùng một khoá ----
+for w in ("Davis", "David", "Davis", "Jarvis", "Gia vít", "Ja vịt", "Đa vít", "davist"):
+    check(f"khoá âm của {w!r} trùng Davis", nghe_sua.khoa_am(w) == nghe_sua.khoa_am("Davis"))
+check("Java KHÔNG trùng khoá Davis", nghe_sua.khoa_am("Java") != nghe_sua.khoa_am("Davis"))
 
 # ---- 2. Gọi tên: sửa ở mọi vị trí khi trùng âm hoàn toàn ----
-check("đầu câu: David -> TOHA", S("David mở trang việc giúp anh") == "TOHA mở trang việc giúp anh")
-check("hey David", S("hey David, doanh thu hôm nay bao nhiêu") == "hey TOHA, doanh thu hôm nay bao nhiêu")
-check("cuối câu: cảm ơn David", S("cảm ơn David") == "cảm ơn TOHA")
-check("Jarvis -> TOHA", S("Jarvis ơi mở lịch") == "TOHA ơi mở lịch")
-check("bị tách hai tiếng: Gia vít ơi", S("Gia vít ơi, tóm tắt email") == "TOHA ơi, tóm tắt email")
-check("Ja vịt giữa câu (trùng hoàn toàn)", S("hôm nay ja vịt thấy sao") == "hôm nay TOHA thấy sao")
-check("Đa vít", S("Đa vít cho anh xem lịch") == "TOHA cho anh xem lịch")
+check("đầu câu: David -> Davis", S("David mở trang việc giúp anh") == "Davis mở trang việc giúp anh")
+check("hey David", S("hey David, doanh thu hôm nay bao nhiêu") == "hey Davis, doanh thu hôm nay bao nhiêu")
+check("cuối câu: cảm ơn David", S("cảm ơn David") == "cảm ơn Davis")
+check("bị tách hai tiếng: Gia vít ơi", S("Gia vít ơi, tóm tắt email") == "Davis ơi, tóm tắt email")
+check("Ja vịt giữa câu (trùng hoàn toàn)", S("hôm nay ja vịt thấy sao") == "hôm nay Davis thấy sao")
+check("Đa vít", S("Đa vít cho anh xem lịch") == "Davis cho anh xem lịch")
 check("sửa nhiều chỗ trong một câu",
-      S("David ơi, David nghe rõ không") == "TOHA ơi, TOHA nghe rõ không")
+      S("David ơi, David nghe rõ không") == "Davis ơi, Davis nghe rõ không")
 check("giữ nguyên xuống dòng và dấu câu quanh chỗ sửa",
-      S("Ok David.\nMở trang cài đặt!") == "Ok TOHA.\nMở trang cài đặt!")
+      S("Ok David.\nMở trang cài đặt!") == "Ok Davis.\nMở trang cài đặt!")
 
 # ---- 3. Trùng vừa phải: CHỈ sửa ở vị trí gọi tên ----
-check("Gia vị ơi (gọi tên) -> TOHA", S("Gia vị ơi, mấy giờ rồi") == "TOHA ơi, mấy giờ rồi")
+check("Gia vị ơi (gọi tên) -> Davis", S("Gia vị ơi, mấy giờ rồi") == "Davis ơi, mấy giờ rồi")
 check("cho gia vị vào nồi (giữa câu) giữ nguyên",
       S("cho gia vị vào nồi rồi đun") == "cho gia vị vào nồi rồi đun")
-check("Cha vít đầu câu -> TOHA", S("Cha vít, đọc tin mới") == "TOHA, đọc tin mới")
+check("Cha vít đầu câu -> Davis", S("Cha vít, đọc tin mới") == "Davis, đọc tin mới")
 
 # ---- 4. Không sửa bừa ----
 GIU = [
     "nhắn cho David là tôi đến muộn",           # người thứ ba
     "gặp David lúc 3 giờ",
     "David Beckham đá bóng hay",                 # tên riêng hai chữ
-    "học Java với anh Nam",                      # Java không phải TOHA
+    "học Java với anh Nam",                      # Java không phải Davis
     "đọc file README.md và mở https://github.com/x",
     "doanh thu tháng này bao nhiêu",
     "",
@@ -61,10 +61,24 @@ GIU = [
 for s in GIU:
     check(f"giữ nguyên: {s[:40]!r}", S(s) == s)
 check("không có gì sửa thì trả CÙNG đối tượng", S("xin chào") == "xin chào")
-check("đã đúng TOHA thì không đổi gì", S("TOHA ơi mở lịch") == "TOHA ơi mở lịch")
+check("đã đúng Davis thì không đổi gì", S("Davis ơi mở lịch") == "Davis ơi mở lịch")
 check("chạy hai lần ra cùng kết quả (idempotent)",
       S(S("David ơi Gia vít nghe không")) == S("David ơi Gia vít nghe không"))
 check("bộ từ vựng rỗng: trả y nguyên", nghe_sua.sua("David ơi", []) == "David ơi")
+
+# ---- 4b. TOHA: chỉ nhận đúng tên bị tách, không so âm ----
+for s in ("tòa nhà này cao quá", "xem giúp em tòa nhà ở quận 1", "toà án", "kê toa thuốc cho mẹ", "toa tàu số 5",
+          "chị Thoa gọi chưa", "tòa ơi", "David ơi", "tôi hả", "cười to ha ha", "lấy giúp cái tô ha",
+          "nhắn anh Tô Hà nhé", "Tô Hà ơi", "hôm nay TOHA thế nào", "tòa ốc này"):
+    check(f"TOHA giữ nguyên: {s!r}", nghe_sua.sua(s, nghe_sua.fix_vocabulary({})) == s)
+for s, dung in (("tô ha ơi mở lịch", "TOHA ơi mở lịch"), ("Tô ha mở trang việc", "TOHA mở trang việc"),
+                ("ok to ha, đọc tin mới", "ok TOHA, đọc tin mới"), ("em nhờ tơ ha ơi", "em nhờ TOHA ơi"),
+                ("mở tô ha OS", "mở TOHA OS"), ("Jarvis ơi mở lịch", "TOHA ơi mở lịch")):
+    r = nghe_sua.sua(s, nghe_sua.fix_vocabulary({}))
+    check(f"TOHA gọi tên: {s!r} -> {dung!r}", r == dung)
+    check(f"chạy lại không đổi: {dung!r}", nghe_sua.sua(r, nghe_sua.fix_vocabulary({})) == dung)
+import phien_am  # noqa: E402
+check("giọng đọc đọc TOHA là 'tô ha', không phải tên cũ", phien_am.TU_DIEN["toha"] == "tô ha")
 
 # ---- 5. Từ vựng người dùng khai: nhiều từ, cụm hai tiếng ----
 TV2 = ["TOHA", "OpenRouter", "Pancake"]

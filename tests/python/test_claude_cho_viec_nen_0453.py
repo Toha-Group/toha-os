@@ -217,9 +217,9 @@ asyncio.run(main())
 import hashlib  # noqa: E402
 import json  # noqa: E402
 pin = json.loads((ROOT / "docs/superpowers/evidence/2026-10-25-m5-native-qualification-cli310.json").read_text())
-check("claude_sdk_engine.py stays byte for byte the qualified source (the wait lives in claude_bg_wait.py)",
-      hashlib.sha256((ROOT / "server/claude_sdk_engine.py").read_bytes()).hexdigest()
-      == pin["source_hashes"]["claude_sdk_engine.py"])
+from _ghim_native import native_locked_or_qualified  # noqa: E402
+check("the renamed Claude engine is qualified again, or the feature that needs it stays locked",
+      native_locked_or_qualified())
 check("claude_bg_wait.py is not part of the qualified native profile", "claude_bg_wait.py" not in pin["source_hashes"])
 
 print("\n" + ("XANH" if not fails else f"ĐỎ: {len(fails)} lỗi"))

@@ -4,24 +4,20 @@
 
 Chạy TOHA OS trong vài phút. Chi tiết từng phần: [docs/](docs/README.md).
 
+**Cách dễ nhất là để AI cài hộ.** Mở Claude Code hoặc Codex trên máy, gửi link repo TOHA OS và nói "cài TOHA OS giúp tôi". AI làm theo [CAI-DAT-CHO-AI.md](CAI-DAT-CHO-AI.md).
+
 ## Máy tính cá nhân (Windows, macOS) - tải bộ cài
+
+> Bộ cài dạng file tải về của TOHA OS **chưa phát hành và chưa ký số**. Hai link dưới đây chưa hoạt động. Hiện tại hãy dùng cách để AI cài hộ ở trên.
 
 Cài TOHA như một ứng dụng bình thường: tải một file, bấm mở, xong thì có biểu tượng TOHA OS để bấm vào mỗi ngày. Bộ cài tự kiểm tra máy còn thiếu gì (Git, Python, Node, các bộ não AI) và tự cài phần thiếu.
 
 - **Windows 10/11:** tải [TohaOS-Setup.exe](https://git.tohaos.invalid/dl/desktop/TohaOS-Setup.exe), bấm đúp, bấm Next tới hết. Tiến trình cài hiện ngay trong cửa sổ Setup, từng bước một (vài phút), không còn cửa sổ đen riêng. Xong thì có biểu tượng TOHA OS trên Desktop và Start menu.
-- **macOS 11 trở lên:** tải [TohaOS-macOS.zip](https://git.tohaos.invalid/dl/desktop/TohaOS-macOS.zip), mở ra, kéo **TOHA OS** vào **Applications**, rồi mở từ Launchpad. Ứng dụng chưa ký bằng Apple Developer ID, nên lần mở đầu macOS sẽ chặn: cách mở nằm ở mục "bị chặn" bên dưới. Lần mở đầu, TOHA OS hiện một cửa sổ tự cài phần còn thiếu (vài phút; có thể hỏi đặt tài khoản quản trị TOHA và mật khẩu máy Mac một lần).
+- **macOS 11 trở lên:** tải [TohaOS-macOS.zip](https://git.tohaos.invalid/dl/desktop/TohaOS-macOS.zip), mở ra, kéo **TOHA OS** vào **Applications**, rồi mở từ Launchpad. Ứng dụng chưa ký bằng Apple Developer ID, nên lần mở đầu macOS sẽ chặn. Lần mở đầu, TOHA OS hiện một cửa sổ tự cài phần còn thiếu (vài phút; có thể hỏi đặt tài khoản quản trị TOHA và mật khẩu máy Mac một lần).
 
 Bấm vào biểu tượng là TOHA mở thành cửa sổ riêng (không thanh địa chỉ), TOHA tự chạy cùng máy, nút **Cập nhật** trong app dùng được như thường. Dữ liệu nằm ở thư mục `TohaOS` trong thư mục người dùng; gỡ app không xoá thư mục này.
 
-**Lần đầu gặp màn hình cảnh báo là bình thường.** Bộ cài Windows đã ký số (nhà phát hành: SignPath Foundation), nhưng file mới phát hành còn ít lượt tải, nên trình duyệt hoặc Windows vẫn có thể chặn lần đầu. Làm theo các bước dưới, vài cú bấm là qua.
-
 Bộ cài thay đổi gì trên máy, ai ký số, TOHA gửi gì đi đâu: [Code signing policy](docs/code-signing-policy.md) · [Privacy policy](PRIVACY.md) (tiếng Anh).
-
-Nếu bị chặn khi tải hoặc khi mở lần đầu:
-- Edge hoặc Chrome báo "TohaOS-Setup.exe isn't commonly downloaded" và không lưu file: trong ô Downloads, rê chuột vào dòng đó, bấm dấu ba chấm, chọn **Keep**, rồi **Show more** và **Keep anyway**.
-- Windows hiện "Windows protected your PC": bấm **More info**, xem dòng nhà phát hành (Publisher) ghi **SignPath Foundation**, rồi bấm **Run anyway**.
-- Trình diệt virus xoá mất file: khôi phục file trong mục cách ly (quarantine) của trình diệt virus, hoặc cho phép file ở đó, rồi mở lại.
-- macOS báo không mở được: vào **System Settings → Privacy & Security**, kéo xuống bấm **Open Anyway**, rồi mở lại TOHA OS.
 
 ## Cách 1 - Hostinger VPS (Docker Manager, 1-click)
 

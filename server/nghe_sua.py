@@ -297,8 +297,21 @@ _KNOWN_MISHEARINGS_RE = [(re.compile(r"(?<!\w)" + re.escape(a) + r"(?!\w)", re.I
                  for a, b in KNOWN_MISHEARINGS]
 
 
+# "TOHA" không so mờ theo âm được: khoá âm của nó là "toa", trùng với "tòa nhà", "toa thuốc", "chị Thoa". Vì vậy chỉ
+# nhận đúng tên bị tách thành hai tiếng không dấu ("tô ha"), và chỉ ở chỗ gọi tên. "tô ha ha" và "Tô Hà" để yên.
+ASSISTANT_NAMES = frozenset(("toha", "toha os"))
+_SPLIT_NAME = r"t[oôơ]\s+ha(?!\w)(?!\s+ha(?!\w))"
+_SPLIT_NAME_RE = (
+    re.compile(r"((?:^|[.!?\n])\s*|(?<!\w)(?:hey|hi|hello|ok|okay|alo|alô|này|chào|cảm ơn|cám ơn)\s+)" + _SPLIT_NAME,
+               re.IGNORECASE),
+    re.compile(r"((?<!\w))" + _SPLIT_NAME + r"(?=\s+(?:ơi|os)(?!\w))", re.IGNORECASE),
+)
+
+
 def fix_known_mishearings(text) -> str:
     s = str(text or "")
+    for rx in _SPLIT_NAME_RE:
+        s = rx.sub(r"\1TOHA", s)
     for rx, rep in _KNOWN_MISHEARINGS_RE:
         s = rx.sub(rep, s)
     return s
@@ -306,11 +319,13 @@ def fix_known_mishearings(text) -> str:
 
 def sua(text, tv) -> str:
     """Sửa những từ nghe nhầm thành từ trong bộ từ vựng `tv`. Không có gì để sửa thì trả y nguyên."""
-    s = fix_known_mishearings(text)
+    s = str(text or "")
     prefix, speech = split_ui_context(s)
     if prefix:
         return prefix + sua(speech, tv)
-    ds = [(t, khoa_am(t), len(t.split())) for t in (tv or []) if t and khoa_am(t)]
+    s = fix_known_mishearings(s)
+    ds = [(t, khoa_am(t), len(t.split())) for t in (tv or [])
+          if t and khoa_am(t) and t.lower() not in ASSISTANT_NAMES]
     if not s or not ds:
         return s
     toks = list(_TU.finditer(s))

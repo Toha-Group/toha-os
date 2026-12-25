@@ -55,7 +55,7 @@ check("CANARY: server vẫn tự tạo admin từ TOHA_ADMIN_PASSWORD lúc khở
 
 
 # ---- 2. Chạy THẬT khối đó trong thư mục tạm ----
-def _chay_khoi(env_ban_dau: str, lan: int = 1):
+def _chay_khoi(env_ban_dau: str, lan: int = 1, he: str = "Linux", moi: str = "0"):
     """Trích khối 7b ra chạy độc lập (không tty → nhánh tự sinh). Trả (.env sau khi chạy, stdout)."""
     tmp = Path(tempfile.mkdtemp(prefix="toha-install-"))
     try:
@@ -63,6 +63,7 @@ def _chay_khoi(env_ban_dau: str, lan: int = 1):
         khoi = SRC[SRC.index("# --- 7b."):SRC.index("# --- 8.")]
         (tmp / "blok.sh").write_text(
             "log(){ echo \"-> $*\"; }\nok(){ echo \"OK $*\"; }\nwarn(){ echo \"!! $*\"; }\n"
+            f"uname(){{ echo {he}; }}\nTOHA_SETUP_IN_BROWSER={moi}\n"
             "set -euo pipefail\n" + khoi, encoding="utf-8")
         out = ""
         for _ in range(lan):
@@ -112,6 +113,13 @@ _env2, _out2 = _chay_khoi(_env1)
 check("chạy lần hai KHÔNG đổi mật khẩu đang dùng",
       _doc(_env2, "TOHA_ADMIN_PASSWORD") == _pw1)
 check("và nói rõ là giữ nguyên", "keeping it" in _out2)
+
+# AI cài hộ trên Mac: server chỉ nghe 127.0.0.1 nên để chủ máy đặt mật khẩu trên trình duyệt, không in vào khung chat.
+_env_ai, _out_ai = _chay_khoi(_mau, he="Darwin", moi="1")
+check("AI cài trên Mac -> không sinh mật khẩu, báo đặt trên trình duyệt",
+      not _doc(_env_ai, "TOHA_ADMIN_PASSWORD") and "welcome screen" in _out_ai)
+_env_vps, _ = _chay_khoi(_mau, he="Linux", moi="1")
+check("máy chủ Linux vẫn sinh mật khẩu dù có cờ đó", bool(_doc(_env_vps, "TOHA_ADMIN_PASSWORD")))
 
 # Không có .env sẵn (người dùng xoá đi) cũng phải chạy được.
 _env3, _ = _chay_khoi("")

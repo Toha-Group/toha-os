@@ -78,8 +78,8 @@ KEEP = [
 ]
 for t in KEEP:
     check(f"everyday words stay: {t!r}", nghe_sua.sua(t, TV) == t)
-check("a misheard name is still fixed: David ơi", nghe_sua.sua("David ơi, mở lịch", TV) == "TOHA ơi, mở lịch")
-check("a name split in two is still fixed: Gia vít ơi", nghe_sua.sua("Gia vít ơi, tóm tắt email", TV).startswith("TOHA ơi"))
+check("a misheard name is still fixed: tô ha ơi", nghe_sua.sua("tô ha ơi, mở lịch", TV) == "TOHA ơi, mở lịch")
+check("a name split in two is still fixed: Open Router", nghe_sua.sua("mở open router", ["OpenRouter"]) == "mở OpenRouter")
 check("an everyday group spelled like the term is still the term", nghe_sua.sua("mở TOHA OS giúp anh", TV) == "mở TOHA OS giúp anh")
 
 # ---- the MCP names go to the prompt, not to the rules ----

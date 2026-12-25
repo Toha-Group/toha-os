@@ -247,9 +247,10 @@ for doc in ["QUICKSTART.md", "QUICKSTART.en.md", "README.md", "docs/i18n/vi/READ
         check(f"{doc}: the personal computer section links both files and has no command to paste",
               REL + "TohaOS-Setup.exe" in desk and REL + "TohaOS-macOS.zip" in desk
               and "```" not in desk, desk[:200])
-        if doc in ("QUICKSTART.md", "QUICKSTART.en.md"):  # translations may name the buttons in their own UI language
-            check(f"{doc}: the personal computer section says how to get past a block",
-                  "Run anyway" in desk and "Open Anyway" in desk and "SignPath Foundation" in desk)
+        if doc in ("QUICKSTART.md", "QUICKSTART.en.md"):
+            # TOHA OS: the installer files are not published or signed yet, so no advice to click past a warning.
+            check(f"{doc}: the personal computer section says the files are not signed yet, and tells nobody to run anyway",
+                  ("chưa ký số" in desk or "not signed yet" in desk) and "Run anyway" not in desk)
 
 # ---- the .app bundle actually assembles ----
 dist = ROOT / "dist" / "dmg-stage"
@@ -469,11 +470,10 @@ check("CANARY: an unticked task reaches install.ps1 (-NoAutostart, -SkipCli)",
       and "[switch]$NoAutostart" in install_ps1 and "[switch]$SkipCli" in install_ps1)
 policy = (ROOT / "docs" / "code-signing-policy.md").read_text(encoding="utf-8")
 privacy = (ROOT / "PRIVACY.md").read_text(encoding="utf-8")
-check("the code signing policy carries the SignPath wording, the team roles and the privacy statement",
-      "Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by "
-      "[SignPath Foundation](https://signpath.org/)" in policy
-      and "Committers and reviewers" in policy and "Approvers" in policy and "## Privacy policy" in policy
-      and "will not transfer any information to other networked systems unless specifically requested" in policy)
+# TOHA OS has no certificate yet: the page must say so, and must not claim somebody else's signature.
+check("the code signing policy tells the truth about signing and carries the roles and the privacy link",
+      "**not signed yet**" in policy and "SignPath" not in policy
+      and "## Team roles" in policy and "## Privacy policy" in policy and "PRIVACY.md" in policy)
 check("the privacy policy says what TOHA fetches on its own, auto-updates included",
       "pypi.org" in privacy and "git.tohaos.invalid" in privacy and "TOHA_CLAUDE_AUTO_UPDATE=0" in privacy
       and "TOHA_AGY_AUTO_UPDATE=0" in privacy)

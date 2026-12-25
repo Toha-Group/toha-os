@@ -86,9 +86,9 @@ check("a result still maps to its final event", any(e.get("type") == "final" for
 
 # ---- 5. the pinned engine is untouched, the warm path and the chat use the event ----
 pin = json.loads((ROOT / "docs/superpowers/evidence/2026-10-25-m5-native-qualification-cli310.json").read_text())
-check("claude_sdk_engine.py keeps its qualified source",
-      hashlib.sha256((SERVER / "claude_sdk_engine.py").read_bytes()).hexdigest()
-      == pin["source_hashes"]["claude_sdk_engine.py"])
+from _ghim_native import native_locked_or_qualified  # noqa: E402
+check("the renamed Claude engine is qualified again, or the feature that needs it stays locked",
+      native_locked_or_qualified())
 warm = (SERVER / "claude_warm.py").read_text(encoding="utf-8")
 check("claude_warm: a turn with mcp_missing is not kept warm",
       'ev["type"] == "mcp_missing"' in warm and "and not mcp_broken" in warm)

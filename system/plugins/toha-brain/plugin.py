@@ -258,6 +258,10 @@ def _render_dashboard_html(lang: str) -> str:
     <button class="gb-btn" id="gbDistillAll">{"Distill now" if is_en else "Chung cat ngay"}</button>
   </div>
   <div class="gb-card">
+    <h3>{"Post-install readiness" if is_en else "Trang thai san sang sau khi cai"}</h3>
+    <div id="gbReadyWrap">Loading...</div>
+  </div>
+  <div class="gb-card">
     <h3>{"Tracked groups" if is_en else "Danh sach nhom"}</h3>
     <div id="gbTableWrap">Loading...</div>
   </div>
@@ -276,6 +280,12 @@ const IS_EN = {str(is_en).lower()};
 async function loadStatus() {{
   const res = await fetch('/ext/toha-brain/api/status');
   const data = await res.json();
+  const ready = data.readiness || {{}};
+  const readyItems = ready.items || [];
+  const rWrap = document.getElementById('gbReadyWrap');
+  if (rWrap && readyItems.length) {{
+    rWrap.innerHTML = readyItems.map(it => `<div style="padding:6px 0;border-bottom:1px solid #e2e8f0;"><strong>${{it.done ? '[OK]' : '[...]'}} ${{it.title}}</strong><div style="font-size:12px;color:var(--text2,#475569);">${{it.hint}}</div></div>`).join('');
+  }}
   document.getElementById('gbNotice').textContent = data.notice_template || '';
   document.getElementById('gbTgGuide').textContent = data.telegram_guide || '';
   const brains = data.brains || [];
@@ -481,12 +491,19 @@ def register(ctx):
                 "last_error": str(st.get("last_error") or ""),
                 "note": str(st.get("note") or ""),
             })
+        import toha_setup_status
+        readiness = toha_setup_status.evaluate(
+            state_dir=_state_data_dir().parent.parent,
+            brain_root=_resolve_brain_root(default_brain),
+            lang=lang,
+        )
         return {
             "ok": True,
             "lang": lang,
             "zalo_risk_accepted": bool(runtime.store.config.get("zalo_risk_accepted")),
             "brains": brains,
             "groups": rows,
+            "readiness": readiness,
             "notice_template": GROUP_NOTICE_TEMPLATES[lang],
             "telegram_guide": TELEGRAM_GUIDE[lang],
         }

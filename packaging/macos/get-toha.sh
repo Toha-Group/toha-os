@@ -2,7 +2,7 @@
 # ============================================================
 # TOHA OS - one-line install for macOS, no "cannot be opened" block
 #
-#   curl -fsSL https://git.tohaos.invalid/toha-os/raw/packaging/macos/get-toha.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/Toha-Group/toha-os/on-dinh/packaging/macos/get-toha.sh | bash
 #
 # Downloads the same TohaOS-macOS.zip the website links to, copies TOHA OS.app into
 # Applications, then runs its first-time install right here in this Terminal window.
@@ -14,7 +14,7 @@
 # ============================================================
 set -euo pipefail
 
-URL="https://git.tohaos.invalid/dl/desktop/TohaOS-macOS.zip"
+URL="${TOHA_MACOS_ZIP_URL:-https://github.com/Toha-Group/toha-os/releases/latest/download/TohaOS-macOS.zip}"
 [ "$(uname -s)" = "Darwin" ] || { echo "This installer is for macOS. On Linux run ./install.sh from the repo."; exit 1; }
 
 TMP="$(mktemp -d)"

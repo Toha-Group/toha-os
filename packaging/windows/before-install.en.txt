@@ -1,7 +1,7 @@
 TOHA OS Setup: what this installer does
 
 TOHA OS is open source (MIT license):
-https://git.tohaos.invalid/toha-os
+https://github.com/Toha-Group/toha-os
 
 CHANGES ON THIS COMPUTER
 
@@ -19,11 +19,11 @@ CHANGES ON THIS COMPUTER
 
 PRIVACY
 
-TOHA OS runs on your own computer. It does not transfer information to other networked systems unless you ask it to. For example, the AI provider you choose receives the messages you send it, and a connection you add (Telegram, Zalo, Google and so on) exchanges data with that service. There is one exception: once a day it sends a random install ID, its version number and whether a paid add-on is active, so we know how many machines run TOHA. No names, chats, files or data. Turn it off with the switch at the bottom of Settings.
+TOHA OS runs on your own computer. It does not count installs and does not transfer information to other networked systems unless you ask it to. For example, the AI provider you choose receives the messages you send it, and a connection you add (Telegram, Zalo, Google and so on) exchanges data with that service.
 
 On its own, TOHA only downloads public files from GitHub and PyPI to see whether an update exists, and keeps the AI command-line tools up to date through their vendors' own updaters.
 
-Full text: https://git.tohaos.invalid/toha-os/blob/PRIVACY.md
+Full text: https://github.com/Toha-Group/toha-os/blob/main/PRIVACY.md
 
 REMOVING IT
 

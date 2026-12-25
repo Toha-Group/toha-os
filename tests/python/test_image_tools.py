@@ -102,9 +102,9 @@ os.environ.pop("TOHA_PUSH_TOKEN")
 check("installers are published with the type a browser expects",
       publish_download.TYPES[".exe"] == "application/vnd.microsoft.portable-executable"
       and publish_download.TYPES[".zip"] == "application/zip")
-check("the installer links point at git.tohaos.invalid/dl/desktop/",
-      'URL="https://git.tohaos.invalid/dl/desktop/TohaOS-macOS.zip"' in (ROOT / "packaging/macos/get-toha.sh").read_text(encoding="utf-8")
-      and '"https://git.tohaos.invalid/dl/desktop/TohaOS-Setup.exe"' in (ROOT / "packaging/windows/get-toha.ps1").read_text(encoding="utf-8"))
+check("the installer links point at the 'desktop' release",
+      'https://github.com/Toha-Group/toha-os/releases/download/desktop/TohaOS-macOS.zip}"' in (ROOT / "packaging/macos/get-toha.sh").read_text(encoding="utf-8")
+      and '"https://github.com/Toha-Group/toha-os/releases/download/desktop/TohaOS-Setup.exe"' in (ROOT / "packaging/windows/get-toha.ps1").read_text(encoding="utf-8"))
 
 if fails:
     print(f"\nFAIL - test_image_tools: {len(fails)} failed: {fails}")

@@ -12,8 +12,8 @@ Get TOHA OS running in a few minutes. Full guides: [docs/en/](docs/en/README.md)
 
 Install TOHA like any other app: download one file, open it, and you get a TOHA OS icon to click every day. The installer checks what the computer is missing (Git, Python, Node, the AI brains) and installs only that.
 
-- **Windows 10/11:** download [TohaOS-Setup.exe](https://git.tohaos.invalid/dl/desktop/TohaOS-Setup.exe), double-click it and press Next to the end. The install progress shows inside the Setup window itself, step by step (a few minutes), with no separate black window. When it is done there is a TOHA OS icon on the Desktop and in the Start menu.
-- **macOS 11 or newer:** download [TohaOS-macOS.zip](https://git.tohaos.invalid/dl/desktop/TohaOS-macOS.zip), open it, drag **TOHA OS** into **Applications**, then open it from Launchpad. The app is not signed with an Apple Developer ID yet, so macOS blocks the first open. On the first open, TOHA OS shows a window that installs what is missing (a few minutes; it may ask you to set a TOHA admin account and for your Mac password once).
+- **Windows 10/11:** download [TohaOS-Setup.exe](https://github.com/Toha-Group/toha-os/releases/download/desktop/TohaOS-Setup.exe), double-click it and press Next to the end. The install progress shows inside the Setup window itself, step by step (a few minutes), with no separate black window. When it is done there is a TOHA OS icon on the Desktop and in the Start menu.
+- **macOS 11 or newer:** download [TohaOS-macOS.zip](https://github.com/Toha-Group/toha-os/releases/download/desktop/TohaOS-macOS.zip), open it, drag **TOHA OS** into **Applications**, then open it from Launchpad. The app is not signed with an Apple Developer ID yet, so macOS blocks the first open. On the first open, TOHA OS shows a window that installs what is missing (a few minutes; it may ask you to set a TOHA admin account and for your Mac password once).
 
 Clicking the icon opens TOHA in its own window (no address bar), TOHA starts with the computer, and the in-app **Update** button works as usual. Your data lives in the `TohaOS` folder in your user folder; uninstalling the app keeps that folder.
 

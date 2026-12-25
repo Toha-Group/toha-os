@@ -26,7 +26,7 @@ Return ONLY one JSON object and no other text:
 
 def build_prompt(group: dict, messages: list[dict], tz_name: str, output_lang: str = "vi") -> str:
     """Build the user prompt payload for distilling one batch of group messages."""
-    lang_label = "English" if str(output_lang or "vi").lower().startswith("en") else "Vietnamese"
+    lang_label = "English" if output_lang == "en" else "Vietnamese"
     open_tasks = [
         {"id": t.get("id", ""), "text": t.get("text", ""), "owner": t.get("owner", "")}
         for t in (group.get("tasks") or [])
@@ -99,9 +99,6 @@ def parse_result(text: str, message_count: int, open_task_ids: Iterable[str]) ->
         raise ValueError("Model JSON root must be an object")
 
     summary = _clean_str(data.get("summary") or data.get("tom_tat"), 2000)
-    if not summary:
-        raise ValueError("Model response missing summary")
-
     def _extract(keys: tuple[str, ...], mapper):
         items = []
         for k in keys:
@@ -164,6 +161,11 @@ def parse_result(text: str, message_count: int, open_task_ids: Iterable[str]) ->
                     seen_done.add(tid)
                     done_tasks.append(tid)
             break
+
+    if not summary:
+        # Stickers and greetings: the model rightly found nothing. Only a reply with facts needs a heading.
+        first = next((x for group in (decisions, tasks, knowledge, customers, questions) for x in group), None)
+        summary = first["text"] if first else ""
 
     return {
         "summary": summary,

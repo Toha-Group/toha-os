@@ -84,6 +84,13 @@ class GroupBrainStore:
             self.state = merged
             return self.state
 
+    def saved_state(self) -> dict:
+        """The state as last written to disk, for readers (page, search). The worker keeps changing `self.state`
+        while it runs: replacing it from another thread loses the messages waiting to be distilled."""
+        raw = _read_json(self.state_path, DEFAULT_STATE)
+        return {"groups": raw["groups"] if isinstance(raw.get("groups"), dict) else {},
+                "heartbeat": raw.get("heartbeat") or 0.0}
+
     def save_state(self) -> None:
         with self._lock:
             _atomic_write_json(self.state_path, self.state)
@@ -106,8 +113,11 @@ class GroupBrainStore:
         enabled: bool,
         brain: str,
         name: str = "",
+        zalo_risk_accepted: bool = False,
     ) -> dict:
         with self._lock:
+            if zalo_risk_accepted:
+                self.config["zalo_risk_accepted"] = True
             key = group_key(channel, account_id, chat_id)
             prev = self.config.setdefault("groups", {}).get(key) or {}
             entry = {
@@ -141,6 +151,9 @@ class GroupBrainStore:
                     "last_message_at": 0.0,
                     "last_distilled_at": 0.0,
                     "last_error": "",
+                    "fail_count": 0,
+                    "retry_at": 0.0,
+                    "brain_root": "",
                     "tasks": [],
                     "topics": [],
                     "pending_messages": [],

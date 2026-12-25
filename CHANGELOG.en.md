@@ -10,6 +10,8 @@ Newest release first. You can also read it inside the app under **Settings → U
 - **Install with one sentence.** Give the repo link to Claude Code or Codex and say "install TOHA OS for me".
 - **Zalo works right after the QR scan.** The Zalo program and its extra tools (images, files, mentions, notes, reminders, polls, reading images, friends) ship inside the app, with nothing to download or install. They stay hidden until a Zalo account is connected.
 - **Choose which Zalo groups are saved.** TOHA saves only the groups you tick, no other group and no private chat. Nothing ticked means nothing saved. An account with a bot on duty is the exception: the bot has to read every chat to answer.
+- **Group Brain.** Turn on a Zalo or Telegram group and its messages are written into Obsidian, where the AI draws out tasks, decisions, knowledge and customers with links to the original messages. A group can only ask about its own notes. A message recalled on Zalo also loses its text in the archive.
+- **Steps after installing.** The Group Brain page shows whether an AI, Zalo, a group and the backup are really working on this machine.
 ### Changed
 - **Switching off Record conversations really stops.** That account's Zalo process is closed, and messages sent while it was off are not fetched later.
 - **The Zalo sign-in QR code opens only on the machine running TOHA**, not on other machines of the same network.

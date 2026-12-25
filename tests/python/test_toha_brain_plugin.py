@@ -132,15 +132,15 @@ eng = brain_engine.GroupBrainEngine(
 
 res1 = eng.tick(force_distill=True)
 check("4. 4-step demo archives and distills cleanly",
-      res1["ok"] and res1["results"][entry["key"]]["distilled"] == 3, res1)
-tasks_md = (vault_root / "03_Cong viec" / "Viec can lam.md").read_text(encoding="utf-8")
+      res1["ok"] and res1["results"][entry["key"]]["distilled"] == 2, res1)
+tasks_md = (vault_root / "03_Công việc" / "Việc cần làm.md").read_text(encoding="utf-8")
 check("4. task written to Obsidian with source link to raw message",
-      "Lan gui bao gia cho anh Nam" in tasks_md and "90_Tin goc/Kinh doanh/" in tasks_md and "#^m-" in tasks_md,
+      "Lan gui bao gia cho anh Nam" in tasks_md and "90_Tin gốc/Kinh doanh/" in tasks_md and "#^m-" in tasks_md,
       tasks_md)
-raw_files = list((vault_root / "90_Tin goc" / "Kinh doanh").glob("*.md"))
+raw_files = list((vault_root / "90_Tin gốc" / "Kinh doanh").glob("*.md"))
 raw_text = raw_files[0].read_text(encoding="utf-8")
 check("4. raw log redacts password and marks edited + revoked messages",
-      "mySecretPass1" not in raw_text and "[da sua]" in raw_text and "[da thu hoi]" in raw_text, raw_text)
+      "mySecretPass1" not in raw_text and "[đã sửa]" in raw_text and "[đã thu hồi]" in raw_text, raw_text)
 check("4. git commit hook called with touched paths", len(commits) >= 2, commits)
 
 # 5. Zero AI call when no new messages
@@ -149,14 +149,14 @@ res_idle = eng.tick(force_distill=True)
 check("5. no AI call when there are no new messages", len(ai_calls) == calls_before, res_idle)
 
 # 6. User manual edits & deleted lines preserved on subsequent runs
-group_note_path = vault_root / "01_Nhom chat" / "Kinh doanh.md"
+group_note_path = vault_root / "01_Nhóm chat" / "Kinh doanh.md"
 group_note_path.write_text(group_note_path.read_text(encoding="utf-8") + "\nGhi chu tay cua chu doanh nghiep.\n", encoding="utf-8")
 # Simulate user deleting the task line in Obsidian
-(vault_root / "03_Cong viec" / "Viec can lam.md").write_text("# Viec can lam\n", encoding="utf-8")
+(vault_root / "03_Công việc" / "Việc cần làm.md").write_text("# Viec can lam\n", encoding="utf-8")
 # Now simulate a crash-resume / re-distill of the exact same task text
 inbox.append({"id": 4, "external_message_id": "z-104", "sender_name": "Boss", "text": "Nhac lai bao gia", "created_at": 1766641000.0, "metadata_json": "{}"})
 eng.tick(force_distill=True)
-tasks_after = (vault_root / "03_Cong viec" / "Viec can lam.md").read_text(encoding="utf-8")
+tasks_after = (vault_root / "03_Công việc" / "Việc cần làm.md").read_text(encoding="utf-8")
 check("6. deleted task line does NOT come back", "Lan gui bao gia cho anh Nam" not in tasks_after, tasks_after)
 check("6. manual user edit in group note is preserved",
       "Ghi chu tay cua chu doanh nghiep." in group_note_path.read_text(encoding="utf-8"))
@@ -175,7 +175,7 @@ g_state["pending_batch"] = {
 st.save_state()
 eng.tick(force_distill=False)
 eng.tick(force_distill=False)  # second run must not duplicate
-dec_files = list((vault_root / "04_Quyet dinh").glob("*.md"))
+dec_files = list((vault_root / "04_Quyết định").glob("*.md"))
 dec_text = dec_files[0].read_text(encoding="utf-8")
 check("7. crash recovery applies pending_batch once without duplicates",
       dec_text.count("Chot hop dong 50tr voi khach A") == 1, dec_text)
@@ -198,7 +198,7 @@ eng_big = brain_engine.GroupBrainEngine(
     get_lang=lambda: "vi",
 )
 eng_big.sync_group(e_big, force_distill=False)
-raw_big = "\n".join(p.read_text(encoding="utf-8") for p in (big_vault / "90_Tin goc" / "Nhom Lon").glob("*.md"))
+raw_big = "\n".join(p.read_text(encoding="utf-8") for p in (big_vault / "90_Tin gốc" / "Nhom Lon").glob("*.md"))
 count_lines = sum(1 for ln in raw_big.splitlines() if ln.startswith("- ") and "^m-" in ln)
 check("8. 1,500 messages archived completely without truncation", count_lines == 1500, f"got {count_lines}")
 

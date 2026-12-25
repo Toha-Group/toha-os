@@ -18,7 +18,7 @@ Activate when designing or running a multi-agent workflow across departments (e.
 ## Mandatory Safety & Audit Rules
 1. **Human-in-the-loop stops**: Any step involving external communication, contract commitment, invoice/payment release, or HR/payroll action MUST pause at `[APPROVAL REQUIRED]` and state exactly what the human is approving.
 2. **Accounting and HR scope**: Limit Accounting/HR assistants to drafting documents, checking checklists, and sending internal reminders. Never auto-approve disbursements or legal filings.
-3. **Activity audit log**: Append every handoff to `02_Nhat ky/ops-audit-log.md` (or `02_Daily Log/ops-audit-log.md`) with Timestamp, Workflow ID, Agent/Actor, Action, Approval Status, and Source Note link.
+3. **Activity audit log**: Append every handoff to `02_Nhật ký/ops-audit-log.md` (or `02_Daily Log/ops-audit-log.md`) with Timestamp, Workflow ID, Agent/Actor, Action, Approval Status, and Source Note link.
 
 ## Standard 3-Agent Handoff Blueprint (New Client)
 1. **Sales Agent**: Reads signed deal summary -> creates client note + onboarding checklist -> hands off to Operations.

@@ -73,5 +73,12 @@ def notice(msg: dict, event: str, external_id: str, created_at: float) -> dict:
             identity = [created_at, data or msg.get("text")]
         digest = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
         external_id = f"zalo:{event}:{digest}"
+    metadata = {"zalo_event": event}
+    if event == "recall":
+        # Which message was taken back, so the Group Brain archive can drop its text too.
+        found = [msg.get("targetMsgId")] + [p.get("globalMsgId") for p in parts if isinstance(p, dict)]
+        targets = list(dict.fromkeys(str(t) for t in found if t))
+        if targets:
+            metadata["targets"] = targets
     return {"sender_type": "system", "sender_id": "", "sender_name": "", "message_type": "text",
-            "text": text, "external_message_id": external_id, "metadata": {"zalo_event": event}}
+            "text": text, "external_message_id": external_id, "metadata": metadata}

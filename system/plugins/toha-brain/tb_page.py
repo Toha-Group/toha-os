@@ -1,0 +1,230 @@
+"""The Group Brain page (/ext/toha-brain/). Names of groups, brains and errors come from other people: the script puts
+every one of them on the page as text, never as HTML."""
+from __future__ import annotations
+
+import json
+
+import localefmt
+
+
+def _strings() -> dict:
+    t = localefmt.chu
+    return {
+        "locale": t("vi-VN", "en-US"),
+        "title": t("Bộ não nhóm", "Group Brain"),
+        "subtitle": t("Tự lưu nhóm Zalo và Telegram bạn chọn thành ghi chú Obsidian, có dẫn nguồn về tin gốc.",
+                      "Archives the Zalo and Telegram groups you pick into Obsidian notes, linked back to the messages."),
+        "distill": t("Chưng cất ngay", "Distill now"),
+        "working": t("Đang chưng cất...", "Distilling..."),
+        "ready_title": t("Các bước sau khi cài", "Steps after installing"),
+        "groups_title": t("Nhóm chat", "Group chats"),
+        "notice_title": t("Mẫu thông báo gửi vào nhóm", "Notice to post in the group"),
+        "copy": t("Chép thông báo", "Copy notice"),
+        "copied": t("Đã chép", "Copied"),
+        "loading": t("Đang tải...", "Loading..."),
+        "done": t("Xong", "Done"),
+        "todo": t("Chưa", "To do"),
+        "empty": t("Chưa có nhóm nào. Nhóm Zalo hiện ở đây sau khi bạn tích nhóm đó ở trang Chatbot (nút Chọn nhóm của "
+                   "tài khoản Zalo) và nhóm có tin mới. Nhóm Telegram hiện sau khi bot nhận tin đầu tiên.",
+                   "No groups yet. A Zalo group shows here once you tick it on the Chatbot page (Choose groups on the "
+                   "Zalo account) and it gets a new message. A Telegram group shows after the bot receives a message."),
+        "col_group": t("Nhóm", "Group"),
+        "col_channel": t("Kênh", "Channel"),
+        "col_brain": t("Bộ não đích", "Target brain"),
+        "col_status": t("Đã ghi", "Archived"),
+        "col_on": t("Bật", "On"),
+        "messages": t("{n} tin", "{n} messages"),
+        "waiting": t("{n} tin chờ chưng cất", "{n} waiting to be distilled"),
+        "last": t("Chưng cất lúc {t}", "Distilled at {t}"),
+        "retry": t("Thử lại lúc {t}", "Next try at {t}"),
+        "zalo_confirm": t("Zalo cá nhân dùng đường kết nối không chính thức, tài khoản có thể bị hạn chế, nên dùng số phụ.\n\n"
+                          "Bật thì TOHA cũng bật Ghi hội thoại cho nhóm này. Tiếp tục?",
+                          "Personal Zalo uses an unofficial connection and the account may be limited, so use a secondary "
+                          "one.\n\nThis also turns on conversation recording for this group. Continue?"),
+        "off_note": t("Tắt ở đây thì ngừng ghi vào Obsidian. Muốn TOHA ngừng lưu tin Zalo của nhóm thì bỏ tích nhóm ở trang "
+                      "Chatbot.",
+                      "Turning a group off here stops the notes. To stop saving its Zalo messages at all, untick it on the "
+                      "Chatbot page."),
+        "failed": t("Không lưu được", "Could not save"),
+        "offline": t("Không đọc được trạng thái, đang thử lại...", "Cannot read the status, trying again..."),
+    }
+
+
+def render() -> str:
+    # "<" is escaped so no text can close the script tag.
+    strings = json.dumps(_strings(), ensure_ascii=False).replace("<", "\\u003c")
+    return _HTML.replace("__STRINGS__", strings)
+
+
+_HTML = """<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TOHA</title>
+<style>
+  :root { --bg: #f5f9fe; --card: #fff; --text: #0f1729; --muted: #475569; --line: #d5e2f0; --tint: #e8f1fb;
+          --link: #0b5cad; --bad: #c01c1c; --good: #12734a; }
+  [data-theme="dark"] { --bg: #0d1520; --card: #162335; --text: #e8eef6; --muted: #a9b8ca; --line: #2a3b52;
+          --tint: #1d3049; --link: #7dbcf7; --bad: #ff8f8f; --good: #6fd3a4; }
+  body { font: 16px/1.5 system-ui, 'Segoe UI', sans-serif; margin: 0; padding: 20px; background: var(--bg); color: var(--text); }
+  main { max-width: 960px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 24px; }
+  h2 { margin: 0 0 12px; font-size: 18px; }
+  .muted { color: var(--muted); font-size: 14px; margin: 4px 0 0; }
+  button { font: inherit; font-weight: 600; background: #0f6ac2; color: #fff; border: 0; border-radius: 10px; padding: 9px 16px; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  button.ghost { background: transparent; color: var(--link); border: 1px solid var(--line); }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 16px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 14px; color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+  .step { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .step:last-child { border-bottom: 0; }
+  .mark { flex: 0 0 56px; font-weight: 600; color: var(--muted); }
+  .mark.ok { color: var(--good); }
+  .bad { color: var(--bad); font-size: 14px; }
+  .notice { background: var(--tint); border-radius: 10px; padding: 12px; margin: 0 0 12px; white-space: pre-wrap; }
+  select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); max-width: 220px; }
+  input[type=checkbox] { width: 20px; height: 20px; }
+  @media (max-width: 640px) {   /* a phone: one block per group, the switch beside its name */
+    thead { display: none; }
+    tr { display: grid; grid-template-columns: 1fr auto; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    tr:last-child { border-bottom: 0; }
+    td { border: 0; padding: 4px 0; grid-column: 1; overflow-wrap: anywhere; }
+    td:last-child { grid-column: 2; grid-row: 1; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header><div><h1 id="title"></h1><p class="muted" id="subtitle"></p></div><button id="distill"></button></header>
+  <p class="bad" id="problem" role="alert"></p>
+  <section><h2 id="readyTitle"></h2><div id="ready"></div></section>
+  <section><h2 id="groupsTitle"></h2><div id="groups"></div><p class="muted" id="offNote"></p></section>
+  <section><h2 id="noticeTitle"></h2><p class="notice" id="notice"></p><button class="ghost" id="copy"></button></section>
+  <section><h2>Telegram</h2><p style="margin:0" id="telegram"></p></section>
+</main>
+<script>
+const T = __STRINGS__;
+const API = "/ext/toha-brain/api/";
+const byId = (id) => document.getElementById(id);
+const el = (tag, text, cls) => {
+  const n = document.createElement(tag);
+  if (text !== undefined) n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+};
+const time = (s) => new Date(s * 1000).toLocaleString(T.locale, {dateStyle: "short", timeStyle: "short"});
+try {
+  document.documentElement.dataset.theme = parent.document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+} catch (e) {}
+for (const [id, key] of [["title", "title"], ["subtitle", "subtitle"], ["distill", "distill"], ["readyTitle", "ready_title"],
+  ["groupsTitle", "groups_title"], ["noticeTitle", "notice_title"], ["copy", "copy"], ["offNote", "off_note"],
+  ["ready", "loading"], ["groups", "loading"]]) byId(id).textContent = T[key];
+
+async function post(path, body) {
+  const res = await fetch(API + path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok || !out.ok) throw new Error(out.error || T.failed);
+}
+
+let last = "", timer = 0;
+
+function drawSteps(items) {
+  byId("ready").replaceChildren(...items.map((it) => {
+    const row = el("div", undefined, "step"), text = el("div");
+    text.append(el("strong", it.title));
+    if (!it.done) text.append(el("div", it.hint, "muted"));
+    row.append(el("span", it.done ? T.done : T.todo, it.done ? "mark ok" : "mark"), text);
+    return row;
+  }));
+}
+
+function groupRow(g, data) {
+  const tr = el("tr"), name = el("td"), channel = el("td", g.channel_label), brain = el("td"), status = el("td"), on = el("td");
+  name.append(el("strong", g.name));
+  if (g.last_error) name.append(el("div", g.last_error, "bad"));
+  const sel = el("select");
+  for (const b of data.brains) {
+    const o = el("option", b.label);
+    o.value = b.id;
+    o.selected = b.id === g.brain;
+    sel.append(o);
+  }
+  sel.setAttribute("aria-label", T.col_brain);
+  brain.append(sel);
+  status.append(el("div", T.messages.replace("{n}", g.message_count)));
+  if (g.pending) status.append(el("div", T.waiting.replace("{n}", g.pending), "muted"));
+  if (g.last_distilled_at) status.append(el("div", T.last.replace("{t}", time(g.last_distilled_at)), "muted"));
+  if (g.retry_at * 1000 > Date.now()) status.append(el("div", T.retry.replace("{t}", time(g.retry_at)), "muted"));
+  const box = el("input");
+  box.type = "checkbox";
+  box.checked = g.enabled;
+  box.setAttribute("aria-label", T.col_on + ": " + g.name);
+  on.append(box);
+  const save = async () => {
+    const personal = g.channel === "zalo_personal" && box.checked && !data.zalo_risk_accepted;
+    if (personal && !confirm(T.zalo_confirm)) { box.checked = false; return; }
+    byId("problem").textContent = "";
+    try {
+      await post("group", {channel: g.channel, account_id: g.account_id, chat_id: g.chat_id, name: g.name,
+        brain: sel.value, enabled: box.checked, accept_zalo_risk: personal});
+    } catch (e) { byId("problem").textContent = T.failed + ": " + e.message; }
+    last = "";
+    load();
+  };
+  sel.onchange = save;
+  box.onchange = save;
+  tr.append(name, channel, brain, status, on);
+  return tr;
+}
+
+function drawGroups(data) {
+  if (!data.groups.length) { byId("groups").textContent = T.empty; return; }
+  const table = el("table"), head = el("tr"), thead = el("thead"), body = el("tbody");
+  for (const k of ["col_group", "col_channel", "col_brain", "col_status", "col_on"]) head.append(el("th", T[k]));
+  thead.append(head);
+  body.append(...data.groups.map((g) => groupRow(g, data)));
+  table.append(thead, body);
+  byId("groups").replaceChildren(table);
+}
+
+async function load() {
+  clearTimeout(timer);
+  try {
+    const data = await (await fetch(API + "status")).json();
+    byId("distill").disabled = data.working;
+    byId("distill").textContent = data.working ? T.working : T.distill;
+    byId("notice").textContent = data.notice_template;
+    byId("telegram").textContent = data.telegram_guide;
+    const now = JSON.stringify([data.groups, data.brains, data.readiness]);
+    if (now !== last) {       // redrawing only on a change keeps an open drop-down open
+      last = now;
+      drawSteps(data.readiness.items);
+      drawGroups(data);
+    }
+    if (byId("problem").textContent === T.offline) byId("problem").textContent = "";
+    timer = setTimeout(load, data.working ? 2000 : 15000);
+  } catch (e) {
+    byId("problem").textContent = T.offline;
+    timer = setTimeout(load, 15000);
+  }
+}
+
+byId("distill").onclick = async () => {
+  byId("distill").disabled = true;
+  try { await post("distill", {}); } catch (e) { byId("problem").textContent = e.message; }
+  load();
+};
+byId("copy").onclick = async () => {
+  await navigator.clipboard.writeText(byId("notice").textContent);
+  byId("copy").textContent = T.copied;
+  setTimeout(() => { byId("copy").textContent = T.copy; }, 2000);
+};
+load();
+</script>
+</body>
+</html>"""

@@ -14,7 +14,7 @@
 # ============================================================
 set -euo pipefail
 
-URL="${TOHA_MACOS_ZIP_URL:-https://github.com/Toha-Group/toha-os/releases/latest/download/TohaOS-macOS.zip}"
+URL="${TOHA_MACOS_ZIP_URL:-https://github.com/Toha-Group/toha-os/releases/download/desktop/TohaOS-macOS.zip}"
 [ "$(uname -s)" = "Darwin" ] || { echo "This installer is for macOS. On Linux run ./install.sh from the repo."; exit 1; }
 
 TMP="$(mktemp -d)"

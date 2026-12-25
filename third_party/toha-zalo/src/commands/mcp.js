@@ -19,6 +19,7 @@ import { ThreadFilter } from "../mcp/thread-filter.js";
 import { loadMCPConfig, parseDuration, watchThreadsFollower } from "../mcp/mcp-config.js";
 import { normalizeMessage, toHistoryMessage } from "../mcp/message-normalize.js";
 import { normalizeReaction } from "../mcp/reactions.js";
+import { normalizeUndo } from "../mcp/undo.js";
 import { createMCPServer, SERVER_VERSION } from "../mcp/mcp-server.js";
 import { createLivePush, pushTargetFromEnv } from "../mcp/live-push.js";
 import { registerTools } from "../mcp/mcp-tools.js";
@@ -415,6 +416,18 @@ export function registerMCPCommands(program) {
                         if (!filter.shouldWatch(entry.threadId, entry.threadType)) return;
                         buffer.push(entry.threadId, entry);
                         console.error(`[mcp] Buffered reaction in ${entry.threadType} ${entry.threadId}`);
+                    }),
+                );
+
+                // A message taken back for everyone also arrives as its own event. TOHA shows "Message recalled" and drops
+                // the text from the notes it saved.
+                api.listener.on(
+                    "undo",
+                    guardHandler("undo", (undo) => {
+                        const entry = normalizeUndo(undo);
+                        if (!entry || !filter.shouldWatch(entry.threadId, entry.threadType)) return;
+                        buffer.push(entry.threadId, entry);
+                        console.error(`[mcp] Buffered recall in ${entry.threadType} ${entry.threadId}`);
                     }),
                 );
 

@@ -13,57 +13,60 @@ AUTO_START = "%% toha:auto %%"
 AUTO_END = "%% toha:auto-end %%"
 
 CHANNEL_LABELS = {
-    "vi": {"telegram": "Telegram", "zalo_personal": "Zalo ca nhan", "zalo": "Zalo", "zalo-connect": "Zalo ca nhan"},
-    "en": {"telegram": "Telegram", "zalo_personal": "Personal Zalo", "zalo": "Zalo", "zalo-connect": "Personal Zalo"},
+    "vi": {"telegram": "Telegram", "zalo_personal": "Zalo cá nhân", "zalo": "Zalo OA", "messenger": "Messenger"},
+    "en": {"telegram": "Telegram", "zalo_personal": "Personal Zalo", "zalo": "Zalo OA", "messenger": "Messenger"},
 }
 
 LABELS = {
     "vi": {
         "dirs": {
-            "home": "00_Trang chu nhom.md",
-            "groups": "01_Nhom chat",
-            "daily": "02_Nhat ky",
-            "tasks": "03_Cong viec",
-            "decisions": "04_Quyet dinh",
-            "knowledge": "05_Kien thuc",
-            "customers": "06_Khach hang va doi tac",
-            "raw": "90_Tin goc",
+            "home": "00_Trang chủ nhóm.md",
+            "groups": "01_Nhóm chat",
+            "daily": "02_Nhật ký",
+            "tasks": "03_Công việc",
+            "decisions": "04_Quyết định",
+            "knowledge": "05_Kiến thức",
+            "customers": "06_Khách hàng và đối tác",
+            "raw": "90_Tin gốc",
         },
-        "tasks_file": "Viec can lam.md",
-        "questions_file": "Cau hoi con bo ngo.md",
-        "decisions_prefix": "Quyet dinh",
-        "group_fallback": "Nhom",
-        "unknown_sender": "Khong ro",
-        "reply_label": "tra loi",
-        "source_label": "nguon",
-        "decided_by": "chot",
-        "due_label": "han",
+        "tasks_file": "Việc cần làm.md",
+        "questions_file": "Câu hỏi còn bỏ ngỏ.md",
+        "decisions_prefix": "Quyết định",
+        "group_fallback": "Nhóm",
+        "unknown_sender": "Không rõ",
+        "reply_label": "trả lời",
+        "source_label": "nguồn",
+        "decided_by": "chốt",
+        "due_label": "hạn",
         "done_label": "xong",
-        "edited_tag": "[da sua]",
-        "revoked_tag": "[da thu hoi]",
-        "sec_decisions": "Quyet dinh",
-        "sec_tasks": "Viec moi",
-        "sec_done": "Viec da xong",
-        "sec_knowledge": "Kien thuc",
-        "sec_customers": "Khach hang va doi tac",
-        "sec_questions": "Con bo ngo",
-        "topic_fallback": "Ghi chu chung",
-        "customer_fallback": "Chua ro ten",
-        "home_title": "Bo nao nhom",
-        "home_intro": "Phan giua hai dau an ben duoi do TOHA tu cap nhat. Ban viet them o ngoai phan do.",
-        "home_updated": "Cap nhat luc",
-        "home_groups": "Nhom chat",
-        "home_cols": "| Nhom | Kenh | Tin da ghi | Tin moi nhat |",
-        "home_off": " (dang tat)",
-        "home_open_tasks": "Viec dang mo",
-        "home_no_tasks": "Chua co viec nao.",
-        "home_open_link": "mo",
-        "home_user_notes": "Ghi chu cua ban",
-        "tasks_header": "# Viec can lam\n\nTick vao o khi xong. TOHA cung tu tick khi nhom chat bao da xong.\n",
-        "questions_header": "# Cau hoi con bo ngo\n",
-        "daily_prefix": "Nhat ky",
-        "group_note_intro": "Ban co the ghi chu rieng o phan nay, TOHA khong sua.",
-        "raw_group_prefix": "Nhom",
+        "edited_tag": "[đã sửa]",
+        "revoked_tag": "[đã thu hồi]",
+        "sec_decisions": "Quyết định",
+        "sec_tasks": "Việc mới",
+        "sec_done": "Việc đã xong",
+        "sec_knowledge": "Kiến thức",
+        "sec_customers": "Khách hàng và đối tác",
+        "sec_questions": "Còn bỏ ngỏ",
+        "topic_fallback": "Ghi chú chung",
+        "customer_fallback": "Chưa rõ tên",
+        "home_title": "Bộ não nhóm",
+        "home_intro": "Phần giữa hai dấu ẩn bên dưới do TOHA tự cập nhật. Bạn viết thêm ở ngoài phần đó.",
+        "home_updated": "Cập nhật lúc",
+        "home_groups": "Nhóm chat",
+        "home_cols": "| Nhóm | Kênh | Tin đã ghi | Tin mới nhất |",
+        "home_off": " (đang tắt)",
+        "home_open_tasks": "Việc đang mở",
+        "home_no_tasks": "Chưa có việc nào.",
+        "home_open_link": "mở",
+        "home_user_notes": "Ghi chú của bạn",
+        "tasks_header": "# Việc cần làm\n\nTích vào ô khi xong. TOHA cũng tự tích khi nhóm chat báo đã xong.\n",
+        "questions_header": "# Câu hỏi còn bỏ ngỏ\n",
+        "daily_prefix": "Nhật ký",
+        "group_note_intro": "Bạn ghi chú riêng ở phần này. TOHA không sửa, và bot trong nhóm không đọc được.",
+        "raw_group_prefix": "Nhóm",
+        "kinds": {"image": "(ảnh)", "sticker": "(nhãn dán)", "file": "(tệp)", "video": "(video)",
+                  "audio": "(tin thoại)"},
+        "other_kind": "(tin không phải chữ)",
     },
     "en": {
         "dirs": {
@@ -109,14 +112,23 @@ LABELS = {
         "tasks_header": "# Action Items\n\nCheck items off when done. TOHA also checks them off when the group confirms completion.\n",
         "questions_header": "# Open Questions\n",
         "daily_prefix": "Daily Log",
-        "group_note_intro": "You can add your own notes here; TOHA will not overwrite them.",
+        "group_note_intro": "Write your own notes in this part. TOHA leaves it alone, and the bot in the group cannot read it.",
         "raw_group_prefix": "Group",
+        "kinds": {"image": "(photo)", "sticker": "(sticker)", "file": "(file)", "video": "(video)",
+                  "audio": "(voice message)"},
+        "other_kind": "(not a text message)",
     },
 }
 
 
-def _lang_code(lang: str) -> str:
-    return "en" if str(lang or "vi").lower().startswith("en") else "vi"
+def vault_lang(root: Path | str, wanted: str) -> str:
+    """The language of the folders already in this brain, else `wanted`. Changing the app's language must not start a
+    second set of folders beside the first one."""
+    base = Path(root)
+    for code, labels in LABELS.items():
+        if any((base / labels["dirs"][key]).exists() for key in ("home", "tasks", "raw")):
+            return code
+    return wanted if wanted in LABELS else "vi"
 
 
 def wiki_link(rel_path: str, label: str = "") -> str:
@@ -134,7 +146,7 @@ class GroupBrainVault:
     def __init__(self, root: Path | str, tz_name: str = "Asia/Ho_Chi_Minh", lang: str = "vi"):
         self.root = Path(root).resolve()
         self.tz = tz_name or "Asia/Ho_Chi_Minh"
-        self.lang = _lang_code(lang)
+        self.lang = lang if lang in LABELS else "vi"
         self.L = LABELS[self.lang]
         self.dirs = self.L["dirs"]
         self.touched: list[str] = []
@@ -221,7 +233,37 @@ class GroupBrainVault:
     def questions_file(self) -> str:
         return f"{self.dirs['tasks']}/{self.L['questions_file']}"
 
+    def _group_header(self, group: dict) -> str:
+        return (
+            f"---\ntype: group-chat\nchannel: {self.channel_label(group.get('channel', ''))}\n---\n"
+            f"# {group['note']}\n\n{self.L['group_note_intro']}\n"
+        )
+
+    def ensure_group_file(self, group: dict) -> None:
+        """Create the group's note once, so links to it open before the first AI run. Deleted later = stays deleted."""
+        if group.get("note_created"):
+            return
+        rel = self.group_file(group)
+        if self.read_text(rel) is None:
+            self.write_text(rel, f"{self._group_header(group)}\n{NEWEST_MARKER}\n")
+        group["note_created"] = True
+
+    def revoke_raw(self, group: dict, msg_id: object) -> bool:
+        """Replace the archived text of a message taken back in the chat; its time and sender stay."""
+        folder = self.abs_path(f"{self.dirs['raw']}/{group['note']}")
+        bid = re.escape(raw_block_id(msg_id))
+        line = re.compile(rf"^(- \d\d:\d\d \*\*.*?\*\*:).* (\^{bid})[ \t]*$", re.MULTILINE)
+        for path in sorted(folder.glob("*.md"), reverse=True):
+            rel = f"{self.dirs['raw']}/{group['note']}/{path.name}"
+            cur = self.read_text(rel) or ""
+            new = line.sub(lambda m: f"{m.group(1)} {self.L['revoked_tag']} {m.group(2)}", cur, count=1)
+            if new != cur:
+                self.write_text(rel, new)
+                return True
+        return False
+
     def write_raw(self, group: dict, messages: list[dict]) -> None:
+        self.ensure_group_file(group)
         by_day: dict[str, list[dict]] = {}
         for msg in messages:
             rel = self.raw_file(group, msg.get("ts", 0))
@@ -268,6 +310,8 @@ class GroupBrainVault:
     def apply_batch(self, state: dict, group: dict, batch: dict) -> None:
         result = batch["result"]
         messages = batch["messages"]
+        if not result.get("summary") and not result.get("done_tasks"):
+            return      # small talk only: the raw archive already has it
         batch_id = batch["id"]
         now = local_time(messages[-1].get("ts", 0), self.tz)
         first = local_time(messages[0].get("ts", 0), self.tz)
@@ -371,11 +415,7 @@ class GroupBrainVault:
             body = [f"## {span}", "", f"{md_inline(result['summary'], 2000)} ^{batch_block}"]
             for title, sec_lines in page_sections.items():
                 body.extend(["", f"**{title}**", *sec_lines])
-            header = (
-                f"---\ntype: group-chat\nchannel: {self.channel_label(group.get('channel', ''))}\n---\n"
-                f"# {group['note']}\n\n{self.L['group_note_intro']}\n"
-            )
-            self.prepend_block(group_rel, header, "\n".join(body))
+            self.prepend_block(group_rel, self._group_header(group), "\n".join(body))
 
         daily_rel = f"{self.dirs['daily']}/{now['date']}.md"
         if not self.has_block(daily_rel, batch_block):

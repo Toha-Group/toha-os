@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from tb_text import fold
-from tb_vault import LABELS
+from tb_vault import LABELS, NEWEST_MARKER
 
 MAX_FILES = 3000
 MAX_FILE_BYTES = 2 * 1024 * 1024
@@ -16,7 +16,7 @@ _TOKEN_SPLIT_RE = re.compile(r"[^a-z0-9]+")
 
 def _norm_chat_id(value: object) -> str:
     raw = str(value or "").strip().lower()
-    for prefix in ("telegram:", "tg:", "zalo:", "zalo_personal:", "zalo-connect:", "group:"):
+    for prefix in ("telegram:", "zalo:", "zalo_personal:", "group:"):
         if raw.startswith(prefix):
             raw = raw[len(prefix):]
     return raw
@@ -33,11 +33,10 @@ def scope_for(caller: dict | None, state: dict) -> dict:
     is_group = bool(info.get("is_group"))
     channel = str(info.get("channel") or "").strip().lower()
     chat_id = _norm_chat_id(info.get("chat_id"))
-    if is_group or (chat_id and channel in ("telegram", "zalo", "zalo_personal", "zalo-connect") and info.get("chat_type") == "group"):
+    if is_group or (chat_id and channel in ("telegram", "zalo", "zalo_personal") and info.get("chat_type") == "group"):
         for g in (state.get("groups") or {}).values():
             g_chan = str(g.get("channel") or "").lower()
-            same_chan = (not channel) or (g_chan == channel) or (channel.startswith("zalo") and g_chan.startswith("zalo"))
-            if same_chan and _norm_chat_id(g.get("group_id")) == chat_id:
+            if g_chan == channel and _norm_chat_id(g.get("group_id")) == chat_id:
                 if g.get("note"):
                     return {"kind": "group", "group": g}
                 return {"kind": "deny", "reason": "This group is not archived in Group Brain yet."}
@@ -92,7 +91,11 @@ def search_vault(root: Path | str, scope: dict, query: str, limit: int = 12) -> 
                 files.append(cand)
             _walk_md(root_path / dirs["raw"] / note_name, files)
     else:
-        _walk_md(root_path, files)
+        # Only what Group Brain wrote: the rest of the vault has its own search and its own rules.
+        for lang_cfg in LABELS.values():
+            for key, folder in lang_cfg["dirs"].items():
+                if key != "home":
+                    _walk_md(root_path / folder, files)
 
     raw_prefixes = tuple(f"{cfg['dirs']['raw']}/" for cfg in LABELS.values())
     hits = []
@@ -105,6 +108,9 @@ def search_vault(root: Path | str, scope: dict, query: str, limit: int = 12) -> 
             continue
         rel = file_path.relative_to(root_path).as_posix()
         is_raw = rel.startswith(raw_prefixes)
+        if scope["kind"] == "group" and not is_raw:
+            # The owner writes private remarks at the top of the group's note; the whole group would read them here.
+            text = text.partition(NEWEST_MARKER)[2]
         title_folded = fold(file_path.stem)
         for line in text.splitlines():
             if len(line) < 4 or line.startswith("%%") or line.startswith("---"):

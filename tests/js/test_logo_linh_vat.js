@@ -21,18 +21,18 @@ function check(name, cond, extra) {
 const pet = read("dashboard/pet.js");
 const svg = read("dashboard/logo.svg");
 const dSao = (/star:\s+\{ key: "pet\.shape\.star",\s+d: "([^"]+)"/.exec(pet) || [])[1] || "";
-const cam = /cam:\s+\{ key: "pet\.color\.cam",\s+sun: \["(#\w{6})", "(#\w{6})"/.exec(pet) || [];
+const xanh = /toha:\s+\{ key: "pet\.color\.toha",\s+sun: \["(#\w{6})", "(#\w{6})"/.exec(pet) || [];
 
 check("linh vật mặc định là NGÔI SAO", /var MAC_DINH = \{[^}]*shape: "star"/.test(pet));
-check("linh vật mặc định màu CAM", /var MAC_DINH = \{[^}]*palette: "cam"/.test(pet));
-check("nút Đặt lại trả về đúng ngôi sao cam",
+check("linh vật mặc định màu XANH TOHA", /var MAC_DINH = \{[^}]*palette: "toha"/.test(pet));
+check("nút Đặt lại trả về đúng ngôi sao xanh",
 // 2026-12-13: the Settings, Mascot, Usage and Updates pages moved from console.js to console-settings.js (lazy group
 // "settings"); what this test pins about them is read from both files together.
-  /P\.setCfg\(\{ shape: "star", palette: "cam",/.test(read("dashboard/console-settings.js")));
+  /P\.setCfg\(\{ shape: "star", palette: "toha",/.test(read("dashboard/console-settings.js")));
 check("logo.svg vẽ ĐÚNG đường ngôi sao của linh vật", dSao.length > 50 && svg.split(dSao).length - 1 === 2,
   "số lần xuất hiện: " + (svg.split(dSao).length - 1));
-check("thân logo cùng màu thân bảng Cam", !!cam[1] && svg.includes('fill="' + cam[1] + '"'), cam[1]);
-check("viền logo cùng màu vành bảng Cam", !!cam[2] && svg.includes('stroke="' + cam[2] + '"'), cam[2]);
+check("thân logo cùng màu thân bảng TOHA", !!xanh[1] && svg.includes('fill="' + xanh[1] + '"'), xanh[1]);
+check("viền logo cùng màu vành bảng TOHA", !!xanh[2] && svg.includes('stroke="' + xanh[2] + '"'), xanh[2]);
 const dMat = (/<path d="(M[^"]+)"\s+fill="none" stroke="#1F1F1F"/.exec(svg) || [])[1] || "";
 check("logo có đôi mắt cười ^^ (đúng hai cung, đầu bo tròn)", (dMat.match(/Q/g) || []).length === 2 && /stroke-linecap="round"/.test(svg), dMat);
 check("logo nền trong suốt (không có hình nền)", !/<rect/.test(svg));

@@ -288,6 +288,7 @@ import channel_accounts  # tài khoản kênh dạng token (0.61.0), bot chỉ t
 import brain_ident       # one brain, many spellings ("brain", absolute path), #716
 import channels          # sổ đăng ký kênh của Hộp thư hội thoại (0.61.0)
 import conversations     # Hộp thư hội thoại khách: kho khách -> hội thoại -> tin (Chatbot V2)
+import group_brain_bridge  # the background model and the event loop, lent to the Group Brain plugin (2026-12-25)
 import customer_profile  # what a bot remembers about one customer, written by the background model (2026-11-12)
 import customer_avatar  # a bot looks at a customer's profile picture once, to address them right (2026-11-30)
 import zalo_personal_channel   # Hộp thư hội thoại: đọc tin Zalo cá nhân từ MCP theo cursor
@@ -20805,6 +20806,25 @@ async def _customer_profile_ask(prompt: str) -> str:
     return final
 
 
+async def _group_brain_ask(system_prompt: str, prompt: str) -> str:
+    """One turn of the BACKGROUND model for the Group Brain plugin: text only, empty folder, no MCP. The prompt holds
+    the messages of a group chat, so it runs in the same sandbox as the customer profile above."""
+    if os.environ.get("TOHA_NO_REAL_JUDGE_ENGINE") == "1":
+        raise RuntimeError("TOHA_NO_REAL_JUDGE_ENGINE")
+    cli = _reply_policy_sandbox_engine(system_prompt, "group-brain", cwd_name="group_brain_cwd")
+    base = cli
+    cli = aux_engine.strip_tools(_aux_swap(cli, mode="suggest", tag="group-brain"), base)
+    if not cli.is_available():
+        raise RuntimeError(localefmt.chu("chưa có AI nào sẵn sàng, xem trang Models", "no AI is ready, see the Models page"))
+    final = ""
+    async for ev in cli.query(prompt):
+        if ev.get("type") == "final":
+            final = ev.get("content", "") or ""
+        elif ev.get("type") == "error":
+            raise RuntimeError(str(ev.get("content") or "engine error")[:200])
+    return final
+
+
 watch_feature = web_watch.register(app, web_watch.WebWatchDeps(
     state_dir=lambda: cfgmod.STATE_DIR,
     brain_root=lambda b: str(Path(_brain_root(b)).resolve()),
@@ -22564,6 +22584,13 @@ async def _start_scheduler():
         zalo_personal_channel.start()
     except Exception as e:
         print(f"[zalo-personal start] {type(e).__name__}: {e}", file=__import__('sys').stderr)
+    try:
+        # The Group Brain plugin archives groups on its own clock, so the plugins load now instead of when someone
+        # first opens the dashboard.
+        group_brain_bridge.wire(ask=_group_brain_ask, paused=_side_work_paused, loop=asyncio.get_running_loop())
+        asyncio.create_task(asyncio.to_thread(plugins_host.ensure_shared_loaded))
+    except Exception as e:
+        print(f"[group brain start] {type(e).__name__}: {e}", file=__import__('sys').stderr)
 
 
 _BROWSE_MD_CAP = 500        # trần đếm .md cho mỗi thư mục con

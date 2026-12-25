@@ -17,7 +17,7 @@
   $ErrorActionPreference = "Stop"
   $ProgressPreference = "SilentlyContinue"   # the PS 5.1 progress bar makes downloads 10x slower
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-  $url = "https://github.com/Toha-Group/toha-os/releases/latest/download/TohaOS-Setup.exe"
+  $url = "https://github.com/Toha-Group/toha-os/releases/download/desktop/TohaOS-Setup.exe"
   $out = Join-Path $env:TEMP "TohaOS-Setup.exe"
   Write-Host ""
   Write-Host "  TOHA OS: dang tai bo cai... (downloading the installer)" -ForegroundColor Cyan

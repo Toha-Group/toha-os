@@ -12,8 +12,8 @@ Chạy TOHA OS trong vài phút. Chi tiết từng phần: [docs/](docs/README.m
 
 Cài TOHA như một ứng dụng bình thường: tải một file, bấm mở, xong thì có biểu tượng TOHA OS để bấm vào mỗi ngày. Bộ cài tự kiểm tra máy còn thiếu gì (Git, Python, Node, các bộ não AI) và tự cài phần thiếu.
 
-- **Windows 10/11:** tải [TohaOS-Setup.exe](https://git.tohaos.invalid/dl/desktop/TohaOS-Setup.exe), bấm đúp, bấm Next tới hết. Tiến trình cài hiện ngay trong cửa sổ Setup, từng bước một (vài phút), không còn cửa sổ đen riêng. Xong thì có biểu tượng TOHA OS trên Desktop và Start menu.
-- **macOS 11 trở lên:** tải [TohaOS-macOS.zip](https://git.tohaos.invalid/dl/desktop/TohaOS-macOS.zip), mở ra, kéo **TOHA OS** vào **Applications**, rồi mở từ Launchpad. Ứng dụng chưa ký bằng Apple Developer ID, nên lần mở đầu macOS sẽ chặn. Lần mở đầu, TOHA OS hiện một cửa sổ tự cài phần còn thiếu (vài phút; có thể hỏi đặt tài khoản quản trị TOHA và mật khẩu máy Mac một lần).
+- **Windows 10/11:** tải [TohaOS-Setup.exe](https://github.com/Toha-Group/toha-os/releases/download/desktop/TohaOS-Setup.exe), bấm đúp, bấm Next tới hết. Tiến trình cài hiện ngay trong cửa sổ Setup, từng bước một (vài phút), không còn cửa sổ đen riêng. Xong thì có biểu tượng TOHA OS trên Desktop và Start menu.
+- **macOS 11 trở lên:** tải [TohaOS-macOS.zip](https://github.com/Toha-Group/toha-os/releases/download/desktop/TohaOS-macOS.zip), mở ra, kéo **TOHA OS** vào **Applications**, rồi mở từ Launchpad. Ứng dụng chưa ký bằng Apple Developer ID, nên lần mở đầu macOS sẽ chặn. Lần mở đầu, TOHA OS hiện một cửa sổ tự cài phần còn thiếu (vài phút; có thể hỏi đặt tài khoản quản trị TOHA và mật khẩu máy Mac một lần).
 
 Bấm vào biểu tượng là TOHA mở thành cửa sổ riêng (không thanh địa chỉ), TOHA tự chạy cùng máy, nút **Cập nhật** trong app dùng được như thường. Dữ liệu nằm ở thư mục `TohaOS` trong thư mục người dùng; gỡ app không xoá thư mục này.
 

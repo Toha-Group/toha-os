@@ -129,7 +129,8 @@ check("4. the account signs in", r.status_code == 200, r.text[:200])
 
 def menu_of(client):
     r = client.get("/ui/plugin-menu", headers=LOCAL)
-    return r.status_code, (r.json().get("items") if r.status_code == 200 else r.text)
+    # Group Brain ships with the app and has its own item: this test is about the plugins added to it.
+    return r.status_code, ([i for i in r.json().get("items") if i["id"] != "ext:toha-brain"] if r.status_code == 200 else r.text)
 
 
 code, items = menu_of(owner)

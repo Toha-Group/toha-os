@@ -24,9 +24,28 @@ _SLACK_KEY_RE = re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}")
 _AWS_KEY_RE = re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")
 _TG_TOKEN_RE = re.compile(r"\b\d{8,10}:[A-Za-z0-9_-]{30,}")
 _JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+")
+# A chat writes secrets many ways: "mk: abc", "mật khẩu là hoa hồng 99", "pass wifi abc12345", "482910 là mã OTP".
+_PASSWORD_WORD = r"(?:mật\s*khẩu|mat\s*khau|password|passwd|passcode|passwork|pass|pwd|mk)"
+_CODE_WORD = (r"(?:(?:mã|ma|code)\s*(?:otp|pin|xác\s*(?:nhận|thực|minh)|xac\s*(?:nhan|thuc|minh))|otp|"
+              r"verification\s+code|security\s+code)")
+_KEY_WORD = r"(?:api[\s_-]?key|secret(?:\s*key)?|access[\s_-]?key|token)"
+_NOT_A_VALUE = r"(?!(?:gì|gi|sao|nào|nao|bao\s*nhiêu|bao\s*nhieu|what)\b)"
+# Said with ":", "=" or "là": everything up to the end of the clause is the secret (it may hold spaces).
 _ASSIGN_SECRET_RE = re.compile(
-    r"(mật\s*khẩu|mat\s*khau|password|passwd|passcode|mã\s*otp|otp|mã\s*pin|api[\s_-]?key|secret|token)"
-    r"(\s*(?:là|la|is|của[^:=\n]{0,30})?\s*[:=]\s*|\s+(?:là|la|is)\s+)(\S+)",
+    rf"(?<!\w)({_PASSWORD_WORD}|{_CODE_WORD})(?!\w)([^:=\n,;.]{{0,30}}?\s*[:=]\s*|[^:=\n,;.]{{0,30}}?\s(?:là|la|is)\s+)"
+    rf"{_NOT_A_VALUE}([^\n]+?)(?=[,;.!?]+(?:\s|$)|\n|$)",
+    re.IGNORECASE,
+)
+_ASSIGN_KEY_RE = re.compile(rf"(?<!\w)({_KEY_WORD})(?!\w)(\s*[:=]\s*|\s+(?:là|la|is)\s+){_NOT_A_VALUE}(\S+)", re.IGNORECASE)
+# Said with nothing in between: a nearby word that looks like a password (letters or symbols mixed with digits).
+_LOOSE_PASSWORD_RE = re.compile(
+    rf"(?<!\w)({_PASSWORD_WORD})(?!\w)((?:\s+[^\s\d]+){{0,4}}?\s+)"
+    r"((?=\S*\d)(?=\S*[^\W\d_]|\S*[@#$%&*!_])[^\s/]{6,}|\d{6,12}(?!\w))",
+    re.IGNORECASE,
+)
+_LOOSE_CODE_RE = re.compile(rf"(?<!\w)({_CODE_WORD})(?!\w)([^\d\n]{{1,30}})(\d(?:[ -]?\d){{3,7}})(?!\d)", re.IGNORECASE)
+_CODE_FIRST_RE = re.compile(
+    rf"(?<!\d)\d(?:[ -]?\d){{3,7}}(?!\d)((?:\s+\w+){{0,2}}?\s+(?:là|la|is)\s+(?:\w+\s+){{0,3}}?(?:{_CODE_WORD}|{_PASSWORD_WORD}))(?!\w)",
     re.IGNORECASE,
 )
 _CARD_CANDIDATE_RE = re.compile(r"\b\d(?:[ -]?\d){12,18}\b")
@@ -95,7 +114,7 @@ def _luhn_valid(digits: str) -> bool:
 
 def redact(value: object) -> str:
     """Redact API keys, passwords, OTPs, private keys, and Luhn-valid card numbers before disk writes."""
-    text = str(value if value is not None else "")
+    text = unicodedata.normalize("NFC", str(value if value is not None else ""))
     text = _PRIVATE_KEY_RE.sub("[redacted-key]", text)
     text = _KEY_PREFIX_RE.sub("[redacted-key]", text)
     text = _GOOGLE_KEY_RE.sub("[redacted-key]", text)
@@ -104,7 +123,11 @@ def redact(value: object) -> str:
     text = _AWS_KEY_RE.sub("[redacted-key]", text)
     text = _TG_TOKEN_RE.sub("[redacted-key]", text)
     text = _JWT_RE.sub("[redacted-key]", text)
+    text = _CODE_FIRST_RE.sub(r"[redacted]\1", text)
+    text = _ASSIGN_KEY_RE.sub(r"\1\2[redacted]", text)
     text = _ASSIGN_SECRET_RE.sub(r"\1\2[redacted]", text)
+    text = _LOOSE_PASSWORD_RE.sub(r"\1\2[redacted]", text)
+    text = _LOOSE_CODE_RE.sub(r"\1\2[redacted]", text)
 
     def _mask_card(match: re.Match) -> str:
         digits = re.sub(r"\D", "", match.group(0))

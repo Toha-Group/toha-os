@@ -39,24 +39,61 @@ guide = (ROOT / "CAI-DAT-CHO-AI.md").read_text(encoding="utf-8")
 check("CAI-DAT-CHO-AI.md documents Group Brain and backup step",
       "Bộ não nhóm" in guide and "GitHub" in guide)
 
-# Readiness evaluator
-tmp_state = Path(tempfile.mkdtemp(prefix="toha-ready-"))
-empty = toha_setup_status.evaluate(settings={}, state_dir=tmp_state, brain_root=tmp_state / "none", lang="en")
-check("empty install shows 0/4 ready with 4 items",
-      empty["ok"] and not empty["ready"] and empty["done"] == 0 and empty["total"] == 4, empty)
+# The steps after installing (toha_setup_status): every "done" must be true on the machine, not only in a setting.
+import aux_engine  # noqa: E402
+import claude_cli  # noqa: E402
+import config  # noqa: E402
+import localefmt  # noqa: E402
+import zalo_personal_channel as zalo  # noqa: E402
 
-cfg_dir = tmp_state / "plugins-data" / "toha-brain"
-cfg_dir.mkdir(parents=True)
-(cfg_dir / "config.json").write_text(json.dumps({"groups": {"g1": {"enabled": True}}}), encoding="utf-8")
-partial = toha_setup_status.evaluate(
-    settings={"model": {"anthropic_api_key": "sk-test"}},
-    state_dir=tmp_state,
-    brain_root=tmp_state / "none",
-    lang="vi",
-)
-by_id = {it["id"]: it["done"] for it in partial["items"]}
-check("evaluator detects AI and Group Brain active",
-      by_id["ai"] is True and by_id["group_brain"] is True and by_id["backup"] is False, by_id)
+FRESH = {"model": {"main": {"provider": "anthropic-cli", "model": ""}}, "backup": {"enabled": False, "repo_url": ""}}
+
+
+def steps(settings):
+    return {it["id"]: it["done"] for it in toha_setup_status.evaluate(settings)["items"]}
+
+
+aux_engine.CONNECTED_IDS = lambda cfg: ["anthropic-cli"]     # what the app answers with nobody signed in
+claude_cli.auth_status = lambda: {"connected": False}
+zalo.tai_khoan = lambda: []
+check("a fresh install shows 0 of 4, though its settings already name Claude", not any(steps(FRESH).values()), steps(FRESH))
+claude_cli.auth_status = lambda: {"connected": True}
+check("Claude signed in: the AI step is done", steps(FRESH)["ai"] is True)
+claude_cli.auth_status = lambda: {"connected": False}
+aux_engine.CONNECTED_IDS = lambda cfg: ["anthropic-cli", "openai-oauth"]
+check("another AI signed in: the AI step is done", steps(FRESH)["ai"] is True)
+
+zalo.tai_khoan = lambda: [{"id": "z1"}]
+zalo.saved_groups = lambda conn: {}
+check("Zalo connected but recording off or no group ticked: not done", steps(FRESH)["zalo"] is False)
+zalo.saved_groups = lambda conn: {"g1": 1.0}
+check("a ticked group: done", steps(FRESH)["zalo"] is True)
+zalo.saved_groups = lambda conn: None
+check("a bot answers on the account: done", steps(FRESH)["zalo"] is True)
+
+plugin_config = Path(config.STATE_DIR) / "plugins-data" / "toha-brain" / "config.json"
+plugin_config.parent.mkdir(parents=True)
+plugin_config.write_text(json.dumps({"groups": {"g1": {"enabled": False}}}), encoding="utf-8")
+check("Group Brain with every group off: not done", steps(FRESH)["group_brain"] is False)
+plugin_config.write_text(json.dumps({"groups": {"g1": {"enabled": True}}}), encoding="utf-8")
+check("one group on: done", steps(FRESH)["group_brain"] is True)
+
+linked = {"enabled": True, "repo_url": "https://github.com/example/notes.git", "token": "test-value"}
+check("backup linked and on: done", steps({**FRESH, "backup": linked})["backup"] is True)
+check("backup linked but switched off: not done", steps({**FRESH, "backup": {**linked, "enabled": False}})["backup"] is False)
+
+
+def broken():
+    raise RuntimeError("no answer")
+
+
+zalo.tai_khoan = broken
+check("a step that cannot be checked is not done, and the rest still answer",
+      steps(FRESH)["zalo"] is False and steps(FRESH)["group_brain"] is True)
+for lang, title in (("vi", "Kết nối AI"), ("en", "Connect an AI")):
+    localefmt.dat_ngon_ngu_yeu_cau(lang)
+    check(f"the steps are written in the language of the reader ({lang})",
+          toha_setup_status.evaluate(FRESH)["items"][0]["title"] == title)
 
 if fails:
     print(f"FAILED ({len(fails)}): {fails}")

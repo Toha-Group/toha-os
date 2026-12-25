@@ -218,7 +218,7 @@ check(".dmg mounts with the TOHA icon (.VolumeIcon.icns + custom-icon flag)",
       ".VolumeIcon.icns" in build_dmg and "-a C" in build_dmg and "UDRW" in build_dmg)
 
 # ---- one-line install scripts (0.439.1), kept for old links, no longer in the docs ----
-REL = "https://git.tohaos.invalid/dl/desktop/"
+REL = "https://github.com/Toha-Group/toha-os/releases/download/desktop/"
 GET_PS1 = PK / "windows" / "get-toha.ps1"
 GET_SH = PK / "macos" / "get-toha.sh"
 gps = GET_PS1.read_text(encoding="utf-8")
@@ -287,7 +287,7 @@ if shutil.which("bash") and shutil.which("zip") and shutil.which("unzip") and os
     shutil.rmtree(ROOT / "dist", ignore_errors=True)
 
 # ---- publishing and docs agree on the download links ----
-base = "https://git.tohaos.invalid/dl/desktop/"
+base = "https://github.com/Toha-Group/toha-os/releases/download/desktop/"
 PUBLISH = PK / "publish-desktop.sh"
 publish = PUBLISH.read_text(encoding="utf-8")
 check("workflow publishes through packaging/publish-desktop.sh on the fixed 'desktop' release",
@@ -475,7 +475,7 @@ check("the code signing policy tells the truth about signing and carries the rol
       "**not signed yet**" in policy and "SignPath" not in policy
       and "## Team roles" in policy and "## Privacy policy" in policy and "PRIVACY.md" in policy)
 check("the privacy policy says what TOHA fetches on its own, auto-updates included",
-      "pypi.org" in privacy and "git.tohaos.invalid" in privacy and "TOHA_CLAUDE_AUTO_UPDATE=0" in privacy
+      "pypi.org" in privacy and "github.com/Toha-Group/toha-os" in privacy and "TOHA_CLAUDE_AUTO_UPDATE=0" in privacy
       and "TOHA_AGY_AUTO_UPDATE=0" in privacy)
 check("the privacy policy names switches that exist",
       '_ENV = "TOHA_CLAUDE_AUTO_UPDATE"' in (ROOT / "server" / "claude_update.py").read_text(encoding="utf-8")

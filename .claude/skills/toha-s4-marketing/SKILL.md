@@ -17,7 +17,7 @@ Activate when planning a weekly content calendar, drafting or reviewing social/b
 
 ## Rules
 1. **Publish & spend approval gate**: NEVER publish a post or change an ad budget without explicit user approval. Move items strictly through: `Idea -> Draft -> Brand Review -> [WAITING FOR APPROVAL] -> Approved / Scheduled`.
-2. **Real numbers only**: Every CTR, CPA, ROAS, or spend figure MUST cite the report file or tool output. If metrics are absent, write "not available" ("chua co").
+2. **Real numbers only**: Every CTR, CPA, ROAS, or spend figure MUST cite the report file or tool output. If metrics are absent, write "not available" ("chưa có").
 
 ## Workflows
 ### A. Content Calendar

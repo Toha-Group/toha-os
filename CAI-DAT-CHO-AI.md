@@ -77,9 +77,9 @@ Mở http://localhost:7777 giúp họ, rồi nói:
 1. **Cá nhân hoá (Personalize):** Tiếng Việt đã được chọn sẵn (có thể đổi sang English nếu muốn), điền tên muốn TOHA gọi mình.
 2. **Tài khoản (Account):** đặt tên đăng nhập và mật khẩu. Ghi lại ở chỗ an toàn.
 3. **Kết nối AI (Connect AI):** đăng nhập một AI đang dùng, Claude hoặc ChatGPT. Chưa có thì bỏ qua, nối sau ở trang **Models**.
-4. Muốn nối Zalo thì vào trang kết nối Zalo và quét mã QR. Nên dùng một tài khoản Zalo phụ, vì đây là cách nối không chính thức và tài khoản có thể bị Zalo hạn chế.
-5. Vào mục **Bộ não nhóm** (trong nhóm **Bộ não**) để bật lưu nhóm Zalo/Telegram vào Obsidian và kiểm tra danh sách 4 bước sẵn sàng (AI, Zalo, Bộ não nhóm, Sao lưu bộ não).
-6. Nên bật sao lưu bộ não lên GitHub riêng tư (trang **Tự học** -> Đồng bộ GitHub) vì toàn bộ ghi chú nằm trên máy của bạn.
+4. Muốn nối Zalo thì vào trang **Ứng dụng**, kết nối Zalo và quét mã QR. Nên dùng một tài khoản Zalo phụ, vì đây là cách nối không chính thức và tài khoản có thể bị Zalo hạn chế.
+5. Vào mục **Bộ não nhóm** (trong nhóm **Bộ não**), xem bốn bước sau khi cài và bật nhóm Zalo hoặc Telegram muốn ghi vào Obsidian. Nhóm Zalo chỉ hiện ở đây sau khi đã tích ở trang **Chatbot** và có tin mới.
+6. Nên bật sao lưu bộ não lên GitHub riêng tư (trang **Tự học**, phần Đồng bộ brain với GitHub) vì toàn bộ ghi chú nằm trên máy của bạn.
 7. Lần sau mở máy, TOHA OS tự chạy. Mở lại bằng địa chỉ http://localhost:7777.
 
 ## Khi bị lỗi

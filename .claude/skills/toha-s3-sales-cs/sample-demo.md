@@ -3,7 +3,7 @@
 Simulated Markdown CRM records:
 1. **Anh Nam (ABC Logistics)**
    - Stage: Proposal sent | Owner: Lan | Score: 82 (Hot)
-   - Last contact: 4 days ago (requested 20-seat onboarding quote, source: `06_Khach hang va doi tac/Anh Nam.md`)
+   - Last contact: 4 days ago (requested 20-seat onboarding quote, source: `06_Khách hàng và đối tác/Anh Nam.md`)
    - Status: No reply yet -> triggers 3-day follow-up alert + draft awaiting Lan's approval.
 2. **Chi Hoa (Minh Anh Retail)**
    - Stage: Discovery | Owner: Tuan | Score: 61 (Warm)

@@ -16,7 +16,7 @@ Preserve source text, code, paths and identifiers. Use the requested language fo
 Activate when the user asks for a morning CEO briefing, meeting minutes, or an executive email/message draft. If no real Group Brain notes exist yet and the user asks for a demo, load `sample-demo.md` next to this skill.
 
 ## Rules (Non-negotiable)
-1. **Always cite sources**: Use `toha_brain_search` and recent vault notes (`02_Nhat ky/`, `03_Cong viec/`, `04_Quyet dinh/`, or English equivalents). Every bullet point and every figure MUST cite the note/message link. If data is missing for a section, write "not available" ("chua co") and never invent numbers.
+1. **Always cite sources**: Use `toha_brain_search` and recent vault notes (`02_Nhật ký/`, `03_Công việc/`, `04_Quyết định/`, or English equivalents). Every bullet point and every figure MUST cite the note/message link. If data is missing for a section, write "not available" ("chưa có") and never invent numbers. In a scheduled job `toha_brain_search` refuses to answer (no person is asking): read those note files directly instead.
 2. **Approval gate**: Draft emails, Zalo messages, or Telegram replies are saved as DRAFTS only. NEVER send an external message without explicit confirmation from the user.
 
 ## Workflows
@@ -28,7 +28,7 @@ Produce four concise sections:
 4. **Suggested top 3 priorities for today**.
 
 ### B. Meeting Minutes
-Extract: Date, Attendees, Agenda, Key Decisions (who decided), Action Items (Task, Owner, Due Date), and Open Risks. Save to `02_Nhat ky/` or `sources/`.
+Extract: Date, Attendees, Agenda, Key Decisions (who decided), Action Items (Task, Owner, Due Date), and Open Risks. Save to `02_Nhật ký/` or `sources/`.
 
 ### C. Executive Drafts
 Present the recipient, subject/channel, and proposed text clearly marked `[WAITING FOR APPROVAL]` before any send tool may be called.

@@ -24,7 +24,7 @@ Activate when the user wants to map AI Agents for a department, run a workflow a
 ## Output Structure
 1. **Department Survey Table**: Task name, Owner, Current tool, F, T, R, Priority Score, Recommended Agent Type (Draft-only / Internal Auto / Approval-gated).
 2. **Top 3 Quick Wins**: Highest-scoring tasks with low risk that can ship in week 1.
-3. **Before / After KPI Baseline**: Measure hours saved/week, turnaround time, and error rate. If a baseline number was not supplied, write "not available" ("chua co") instead of guessing.
+3. **Before / After KPI Baseline**: Measure hours saved/week, turnaround time, and error rate. If a baseline number was not supplied, write "not available" ("chưa có") instead of guessing.
 4. **Safety Boundary**: Any task with Risk >= 4 MUST keep a mandatory human approval gate before external action.
 
 Save the finalized roadmap into the active brain under `wiki/agent-map-<department>.md` when the user confirms.

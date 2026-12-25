@@ -64,7 +64,7 @@ const saoLogo = (LOGO.match(/<path d="(M145 81[^"]+)"/) || [])[1];
 const saoThe = (SN.match(/var SAO_TOHA = ([\s\S]*?);\n/) || [])[1];
 const noiChuoi = saoThe ? saoThe.replace(/"\s*\+\s*"/g, "").replace(/^"|"$/g, "").trim() : "";
 check("đường hình sao trùng logo.svg", !!saoLogo && noiChuoi === saoLogo, noiChuoi.slice(0, 40));
-check("màu thân và viền của logo", /fill: #FD6100/.test(CSS) && /stroke: #FBBA9C/.test(CSS));
+check("màu thân và viền của logo", /fill: #127ce0/.test(CSS) && /stroke: #b9dafa/.test(CSS));
 
 // 5. Chữ đủ to cho điện thoại, có chừa cho người tắt chuyển động
 const nho = [...CSS.matchAll(/\.sn-[a-z-]+[^{]*\{[^}]*font(?:-size)?:[^;}]*?(\d+(?:\.\d+)?)px/g)]

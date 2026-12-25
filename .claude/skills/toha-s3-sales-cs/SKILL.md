@@ -17,7 +17,7 @@ Activate when scoring leads, checking silent customers who need follow-up, draft
 
 ## Rules
 1. **Approval gate**: NEVER send a follow-up message or price quote directly to a customer without explicit human approval. Always present the draft tagged `[WAITING FOR APPROVAL]` and name the assigned salesperson.
-2. **Source grounding**: Every customer detail, quote price, and last-contact date MUST come from vault notes or `toha_brain_search`. Write "not available" ("chua co") for missing fields.
+2. **Source grounding**: Every customer detail, quote price, and last-contact date MUST come from vault notes or `toha_brain_search`. Write "not available" ("chưa có") for missing fields.
 
 ## Workflows
 ### A. Lead Scoring (0 to 100)
@@ -25,7 +25,7 @@ Activate when scoring leads, checking silent customers who need follow-up, draft
 - Classify: Hot (>= 75), Warm (45-74), Cold (< 45).
 
 ### B. 3-Day Silent Customer Check
-Scan customer notes in `06_Khach hang va doi tac/` (or `06_Customers & Partners/`) and recent inbox/group records. For every Warm/Hot lead with no reply in >= 3 days:
+Scan customer notes in `06_Khách hàng và đối tác/` (or `06_Customers & Partners/`) and recent inbox/group records. For every Warm/Hot lead with no reply in >= 3 days:
 1. List Customer Name, Assigned Rep, Last Contact Date, Last Topic (with source note).
 2. Draft a short, polite, non-pushy follow-up message tailored to their last topic.
 3. Stop and wait for approval before sending.

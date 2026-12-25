@@ -2,15 +2,14 @@
 
     python tests/run.py image_vision      (NO network: httpx MockTransport for the ChatGPT stream)
 
-The owner (2026-10-04): "the Zalo MCP cannot read images in group chats". The Zalo tools that read, send and tag now live in
-the store pack `toha.zalo` (its own tests are in the toha-store repo, tests/toha.zalo/). What stays in the app, and is
-pinned here:
+The Zalo MCP cannot read images in group chats. The Zalo tools that read, send and tag are the bundled `zalo-extras` plugin
+(test_zalo_bundled.py). Pinned here:
   1. `image_vision`: ChatGPT on the signed-in plan looks at brain images and describes them, the only eyes the six API
      engines have. Images outside the brain are never sent; more than 4 per look is refused.
   2. `toha_describe_image` in the bundled `image-chatgpt` plugin, read only.
   3. `toha_read_file` on a photo explains how to see it instead of returning mojibake.
-  4. The Zalo plugins are no longer bundled, and the Zalo connector names `toha.zalo` as its companion pack so the QR flow
-     and the Connect page can offer it. TOHA never installs it silently: the state is reported, nothing more.
+  4. The Zalo tools are ONE bundled plugin (test_zalo_bundled.py), so the Zalo connector offers no companion pack.
+     Another service may still name one: its state is reported, never installed silently.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
 import asyncio
@@ -174,19 +173,19 @@ check("reading a photo as text explains how to see it instead of mojibake", "toh
 check("text files still read as before", asyncio.run(route["toha_read_file"]["call"]({"path": "note.md"})) == "xin chào")
 
 # ============================================================
-# 4. Zalo tools moved to the store pack toha.zalo
+# 4. Zalo tools ship with the app; companion packs stay supported for other services
 # ============================================================
 bundled = {d.name for d in (ROOT / "system" / "plugins").iterdir() if d.is_dir()}
-check("the Zalo plugins are no longer bundled (a pack plugin may not reuse a bundled slug)",
-      not ({"zalo-image", "zalo-group", "zalo-read-images"} & bundled), sorted(bundled))
+check("the Zalo tools are one bundled plugin, not one per feature",
+      {s for s in bundled if s.startswith("zalo")} == {"zalo-extras"}, sorted(bundled))
 cat = json.loads((ROOT / "system" / "mcp-catalog.json").read_text(encoding="utf-8"))
 zalo = next(c for c in cat["connectors"] if c["id"] == "zalo")
-check("the Zalo connector stays in the app and names its companion pack", zalo.get("companion_pack") == "toha.zalo"
+check("the Zalo connector has nothing more to install", not zalo.get("companion_pack")
       and zalo.get("auth", {}).get("type") == "qr")
 import mcp_catalog  # noqa: E402
 pub = {c["id"]: c for c in mcp_catalog.public_catalog()}
-check("the dashboard sees the companion pack (the QR flow offers it after sign-in)",
-      pub.get("zalo", {}).get("companion_pack") == "toha.zalo")
+check("the dashboard offers no pack after the QR scan",
+      "zalo" in pub and not pub["zalo"].get("companion_pack"))
 
 import pack_install  # noqa: E402
 import packs  # noqa: E402
@@ -212,8 +211,8 @@ main_src = (ROOT / "server" / "main.py").read_text(encoding="utf-8")
 check("the Connect catalog route carries the companion states", '"companions": _companion_packs()' in main_src)
 
 claude_md = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
-check("system prompt points the brain at zalo_read_images and says where it comes from",
-      "zalo_read_images" in claude_md and "toha.zalo" in claude_md)
+check("system prompt points the brain at zalo_read_images and never at a pack to install",
+      "zalo_read_images" in claude_md and "toha.zalo" not in claude_md)
 for f in (Path(__file__), ROOT / "server" / "image_vision.py", ROOT / "system" / "plugins" / "image-chatgpt" / "plugin.py"):
     check(f"no em dash in {f.name}", chr(0x2014) not in f.read_text(encoding="utf-8"))
 

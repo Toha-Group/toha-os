@@ -35,7 +35,7 @@ CLAUDE_MD_PATH = Path(__file__).resolve().parent.parent / "CLAUDE.md"
 # sha256 of the CLAUDE.md this contract was checked against. Changing CLAUDE.md fails
 # tests/python/test_background_prompt.py until someone reads the new rule, carries it into CONTRACT when a background
 # job needs it, and updates this hash.
-REVIEWED_CLAUDE_MD_SHA256 = "e237ac144fe61b41b5d081d01fc6f9b949a048141a13902ee53eae5b260a0624"
+REVIEWED_CLAUDE_MD_SHA256 = "e318499fcc8abe31bd66e1b1c8097de06fc549d7ca4e60b3dbd7ad88b9f9b33a"
 DEFAULT_BASIS_POINTS = 1000   # 10% of background jobs
 SALT = "background-prompt-v1"
 
@@ -86,7 +86,7 @@ options, no "Other") may follow it.
 `<!-- TOHA_CARD: {"type":"buttons","buttons":[{"label":"Post","reply":"Post draft X to the Fanpage"}]} -->` (at \
 most 4): the owner's Telegram shows tap buttons. Each `reply` must stand alone, naming the item and the action: the \
 tap arrives later as a new message.
-- Zalo (store pack `toha.zalo`; absent means tell the owner to install it): read with `zalo_get_*`, \
+- Zalo (tools absent means no account is connected: tell the owner to connect it on the Apps page): read with `zalo_get_*`, \
 `zalo_list_threads`, `zalo_search_threads`; send text with `zalo_send_message`, a link as a preview card with \
 `zalo_send_link`, images or files with `zalo_send_image`; tag people or make a group note/reminder/poll with `zalo_send_mention`, \
 `zalo_create_note|reminder|poll`; see images with `zalo_read_images`; react with `zalo_add_reaction`. Never the old \

@@ -322,6 +322,17 @@ class PluginProjectionTests(unittest.TestCase):
                 ("slug", "name", "source", "description", "enabled", "loaded", "gated", "min_mode", "tools", "hooks", "error")})
         self.assertEqual(self.capture()["plugins"], expected)
 
+    def test_zalo_tools_follow_the_connection_like_production(self):
+        import mcp_store
+        self.stack.enter_context(patch.object(H, "BUNDLED_DIR", ROOT / "system" / "plugins"))
+        self.warm()
+        for on in (False, True):
+            with patch.object(mcp_store, "list_connections", lambda: [{"connector_id": "zalo", "enabled": on}]):
+                live = {row["fn"] for row in H.plugin_tools("full", str(self.brain))[0]}
+                got = set(self.capture()["visible_tools"])
+            self.assertEqual("zalo_send_image" in got, on)
+            self.assertEqual({t for t in got if t.startswith("zalo_")}, {t for t in live if t.startswith("zalo_")})
+
     def test_state_env_enable_and_removal_keep_production_describe_labels(self):
         self.plugin("alpha", enabled=False)
         self.plugin("beta", source="user", tools=("user_tool",))

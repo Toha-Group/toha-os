@@ -1,0 +1,34 @@
+{
+  "name": "toha-zalo",
+  "version": "1.16.0",
+  "description": "Zalo CLI and MCP server used by TOHA OS: QR sign-in, multi-account, read and send messages, group notes, reminders and polls.",
+  "type": "module",
+  "bin": {
+    "toha-zalo": "src/index.js",
+    "zalo-agent": "src/index.js"
+  },
+  "main": "./src/index.js",
+  "scripts": {
+    "test": "node --test src/*.test.js src/**/*.test.js",
+    "build": "node build.mjs"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.27.1",
+    "chalk": "^5.3.0",
+    "commander": "^14.0.3",
+    "express": "^5.2.1",
+    "https-proxy-agent": "^8.0.0",
+    "node-fetch": "^3.3.0",
+    "undici": "^7.24.6",
+    "zca-js": "^2.4.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  },
+  "private": true
+}

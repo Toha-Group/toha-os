@@ -50,6 +50,9 @@ INSTALL_TIMEOUT = 300                     # giây cho một lần `npm install`
 INSTALL_RETRY = 6 * 3600                  # a failed install waits six hours: each try downloads the pinned archive again (2026-12-21)
 _INSTALL_MARK = ".toha-installed"        # ghi SAU KHI cài xong; cài dở (tắt máy giữa chừng) thì không có dấu này nên không dùng
 _install_state: dict = {"task": None, "failed_at": 0.0}
+# TOHA OS mang sẵn CLI trong repo (`third_party/toha-zalo/`, một tệp gồm cả thư viện): có tệp này thì mọi đường (MCP, quét QR, lệnh
+# lẻ) chạy thẳng `node toha-zalo.mjs`, không tải gì. Đường npx và cài ngầm bên dưới chỉ còn dùng khi thiếu tệp.
+BUNDLED_ENTRY: Optional[Path] = Path(__file__).resolve().parent.parent / "third_party" / CLI_NAME / f"{CLI_NAME}.mjs"
 _OLD_INSTALL_DIRS = ("zalo-agent-cli",)  # thư mục cài của gói cũ trong `tools/`, dọn sau khi cài xong bản mới
 
 # Ký tự mà cmd.exe diễn giải dù nằm trong ngoặc kép (hoặc khi tham số không có khoảng trắng nên không được bọc).
@@ -97,7 +100,7 @@ def pick_connection(conns: List[dict], connection_id: str = "") -> Tuple[Optiona
 
 def check() -> Optional[str]:
     """Lý do CHƯA dùng được (người đọc hiểu và làm theo), hoặc None nếu ổn."""
-    if not shutil.which("npx"):
+    if not shutil.which("node" if bundled_entry() else "npx"):
         return ("Máy chạy TOHA chưa có Node.js 20+ (lệnh npx) nên chưa dùng được tính năng này. "
                 "Cài tại nodejs.org rồi thử lại.")
     if not connections():
@@ -112,8 +115,24 @@ def install_dir() -> Path:
     return Path(config.STATE_DIR) / "tools" / CLI_NAME
 
 
+def bundled_entry() -> Optional[Path]:
+    """Tệp CLI đi kèm repo, hoặc None nếu bản cài này thiếu nó."""
+    return BUNDLED_ENTRY if BUNDLED_ENTRY and BUNDLED_ENTRY.is_file() else None
+
+
+def local_launch(command: str, args: List[str]) -> Tuple[str, List[str]]:
+    """Đổi lệnh `npx ... <gói ghim> mcp start` của kết nối Zalo sang chạy tệp đi kèm. Lệnh người dùng tự sửa thì giữ nguyên."""
+    entry = bundled_entry()
+    if entry is None or CLI_PACKAGE not in args:
+        return command, args
+    return "node", [str(entry)] + args[args.index(CLI_PACKAGE) + 1:]
+
+
 def cli_entry() -> Optional[Path]:
-    """`index.js` của bản đã cài, hoặc None nếu chưa cài xong / cài bản khác (đổi phiên bản ghim thì cài lại)."""
+    """Tệp đi kèm repo; không có thì `index.js` của bản đã cài, hoặc None nếu chưa cài xong / cài bản khác (đổi phiên bản ghim
+    thì cài lại)."""
+    if bundled_entry():
+        return bundled_entry()
     root = install_dir()
     try:
         if (root / _INSTALL_MARK).read_text(encoding="utf-8").strip() != CLI_PACKAGE:

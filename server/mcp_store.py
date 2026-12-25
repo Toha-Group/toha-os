@@ -594,6 +594,9 @@ def resolved(enabled_only=True):
                 break
         # Addresses saved before TOHA moved to git.tohaos.invalid (0.685.0) still name GitHub: start from the new one.
         args = [source_address.rewrite(a) for a in args]
+        if c["connector_id"] == "zalo":
+            import zalo_cli     # late import: only a Zalo connection needs it
+            lenh, args = zalo_cli.local_launch(lenh, args)
         env = secrets_store.decrypt_map(c.get("env") or {})
         if con:
             for k, v in mcp_catalog.build_env(con, secrets).items():

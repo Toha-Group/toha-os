@@ -18,7 +18,7 @@
 > Running all three at once is fine, they do not collide.
 
 TOHA connects a personal Zalo account through the MCP of
-[`toha-zalo`](https://git.tohaos.invalid/toha-zalo), TOHA's own Zalo CLI. There is a single
+[`toha-zalo`](../../third_party/toha-zalo/README.md), TOHA's own Zalo CLI. There is a single
 MCP process: sign in by QR, read or search conversations and send messages through its tools.
 
 > `toha-zalo` uses the unofficial Zalo API via `zca-js`. Zalo does not support this way
@@ -27,14 +27,12 @@ MCP process: sign in by QR, read or search conversations and send messages throu
 
 ## What you need
 
-- Node.js 20 or newer on the machine or VPS running TOHA, able to download from GitHub (first run).
+- Node.js 20 or newer on the machine or VPS running TOHA.
 - A phone already signed in to the Zalo account you want to connect.
 - TOHA started and you able to sign in to the dashboard.
 
-TOHA pins `toha-zalo` to a release tag (currently `v1.2.0`) and installs it straight from that
-tag's tarball on GitHub, with no npm account or Git needed. Only the `zca-js` library underneath
-follows its official npm releases. Since 0.83.0 TOHA runs this build instead of the third-party
-`zalo-agent-cli` 1.6.2; connections signed in earlier switch over without a new QR scan.
+The Zalo program (`toha-zalo` 1.16.0) ships inside TOHA, in `third_party/toha-zalo/`, together with every library it
+needs. Scan the QR and it works: nothing to download or install.
 
 ## Connecting by QR
 
@@ -127,26 +125,20 @@ including people your own account added:
   People who joined before this feature, or while the machine running TOHA was off, are not in
   the log.
 
-## The Zalo extras pack (TOHA Store)
+## Extra Zalo tools
 
-The three groups of tools below (reading images, sending images and files, tagging people plus
-notes, reminders and polls) fill exactly what the standard MCP lacks. Since 0.73.0 they live in
-the **`toha.zalo`** pack on TOHA Store instead of shipping inside the app, so people who do not
-use Zalo do not carry them:
+The tools below (reading images, sending images and files, tagging people plus notes, reminders and polls) and the friend
+tools fill exactly what the standard MCP lacks. They ship inside the app as the **Zalo extras** plugin on the Plugins page:
 
-- **Right after you scan the Zalo QR, TOHA offers the pack** through the store's own consent
-  screen: it lists every code file, with the "run now" switch on because you just connected
-  Zalo yourself. Press Install and every tool is there.
-- **On a machine that connected Zalo earlier**, the Apps page shows a reminder with an
-  **Install companion pack** button. TOHA never installs a code pack without asking.
-- The Zalo connection, the Inbox and the Zalo chatbot stay in the app and keep working without
-  the pack. Without it you only miss the extra tools.
+- **Scan the Zalo QR and every tool is there**, nothing else to install.
+- **With no Zalo connected the tools stay hidden**, so people who do not use Zalo are not bothered by them.
+- To turn them off, use the plugin's switch. The Zalo connection, the Inbox and the Zalo chatbot keep working.
 
 ## Reading images in a group
 
 The Zalo MCP only returns a **link** to an image, keeps messages for 2 hours, and
 `zalo_view_media` opens the image in the server's own image viewer instead of handing it to the
-brain. So the `toha.zalo` pack has the `zalo_read_images` tool:
+brain. So TOHA adds the `zalo_read_images` tool:
 
 | Tool | What it does | Action level |
 |---|---|---|
@@ -163,15 +155,14 @@ Just ask in chat, for example "look at the receipt Lan just posted in the Sales 
   looks at them and describes them, copying any text and numbers verbatim. Without ChatGPT signed
   in on the Models page the images are still fetched, just without the description.
 
-The part where ChatGPT looks at images lives in the app (the bundled `image-chatgpt` plugin, tool
-`toha_describe_image`), so it can view any other image in the brain too, with or without the
-Zalo pack.
+The part where ChatGPT looks at images is a plugin of its own (`image-chatgpt`, tool
+`toha_describe_image`), so it can view any other image in the brain too, with or without Zalo.
 
 ## Sending images and files
 
 `zalo_send_message` above **only sends text**. To send an image (say one TOHA just generated)
-or a file (a PDF report, a spreadsheet), use the `zalo_send_image` tool from the `toha.zalo`
-pack. It uses exactly the Zalo account you scanned the QR with.
+or a file (a PDF report, a spreadsheet), use the `zalo_send_image` tool.
+It uses exactly the Zalo account you scanned the QR with.
 
 | Tool | What it does | Action level |
 |---|---|---|
@@ -220,8 +211,8 @@ MCP, since the new connection evicts it.
 
 ## Tagging people, notes, reminders and polls
 
-`zalo_send_message` only sends text, so it cannot tag anyone, and the Zalo MCP has no notes, reminders or polls either. The
-`toha.zalo` pack fills exactly those gaps with five tools that every brain can call:
+`zalo_send_message` only sends text, so it cannot tag anyone, and the Zalo MCP has no notes, reminders or polls either. TOHA
+fills exactly those gaps with five tools that every brain can call:
 
 | Tool | What it does | Action level |
 |---|---|---|
@@ -292,7 +283,7 @@ want to check messages, ask TOHA; MCP can use `zalo_get_messages` for buffered m
 ## Troubleshooting
 
 - **No QR appears**: check that `node --version` is 20 or higher and that the machine can reach
-  npm and GitHub (`codeload.github.com`).
+  Zalo (`id.zalo.me`).
 - **QR expired**: close the connection window and click **Connect** to generate a new code.
 - **A chat is missing**: try `zalo_search_threads`; for older messages use `zalo_get_history`
   rather than only `zalo_get_messages`.
@@ -305,6 +296,6 @@ want to check messages, ask TOHA; MCP can use `zalo_get_messages` for buffered m
 
 ## References
 
-- [The `toha-zalo` repository](https://git.tohaos.invalid/toha-zalo)
+- [Source and license of `toha-zalo`](../../third_party/toha-zalo/README.md)
 - [zca-js](https://github.com/RFS-ADRENO/zca-js), the library that talks to Zalo underneath
 - [Connections and MCP permissions in TOHA](09-connections-and-business-data.md)

@@ -271,15 +271,15 @@ Nhóm và trang Hội thoại.
 ## Tính năng Zalo mới vào plugin `zalo-extras`, không tạo plugin mới (từ 2026-11-08)
 
 Chủ repo chốt 08/11/2026: tính năng Zalo mới vào plugin Zalo có sẵn, không tạo plugin mới. Lý do: mỗi tính năng Zalo từng đẻ thêm một plugin (gửi ảnh, nhóm, đọc ảnh, kết bạn), trang Plugin bị phân mảnh
-thành bốn mục cho một thứ chủ coi là một. Gói `toha.zalo` 2.0.0 (kho `toha-store`) đã gộp cả bốn thành MỘT plugin.
+thành bốn mục cho một thứ chủ coi là một. Nay là MỘT plugin đi kèm app: `system/plugins/zalo-extras/`.
 
-- Tool Zalo mới mà MCP của toha-zalo chưa có thì viết trong gói `toha.zalo` của `toha-store`, vào plugin
-  `packs/toha.zalo/plugins/zalo-extras/`: thêm hàm vào module đúng mảng (`send_media.py`, `group.py`,
+- Tool Zalo mới mà MCP của toha-zalo chưa có thì thêm hàm vào module đúng mảng (`send_media.py`, `group.py`,
   `read_images.py`, `friend.py`), hoặc một module mới cạnh đó rồi thêm tên vào `_PARTS` trong `plugin.py`. Thêm tên
-  tool vào `tools` của `plugin.yaml`, nâng số bản của plugin và của gói cùng nhau.
-- **Không tạo thư mục plugin Zalo thứ hai**, trong gói đó hay trong `system/plugins/` của lõi.
-  `tests/toha.zalo/test_zalo_extras.py` của kho đỏ khi gói có thêm thư mục plugin, mất một tool hay một tool bị đổi
-  mức quyền.
+  tool vào `tools` của `plugin.yaml`.
+- **Không tạo thư mục plugin Zalo thứ hai** trong `system/plugins/`. `tests/python/test_zalo_bundled.py` đỏ khi có thêm
+  thư mục plugin Zalo, mất một tool hay một tool bị đổi mức quyền.
+- **Chương trình Zalo cũng đi kèm repo** (`third_party/toha-zalo/`). Sửa `src/` hay đổi thư viện thì đóng gói lại theo README
+  ở đó. Gộp bản nền mới mà số bản ghim trong `zalo_cli.CLI_PACKAGE` đổi thì phải đưa mã bản đó vào rồi đóng gói lại.
 - Mỗi tool tự khai mức quyền khi đăng ký (`min_mode`): đọc là `readonly`, ghi vào brain là `safe`, gửi hay đổi gì trên
   Zalo là `full`.
 - Không thuộc luật này: phần lõi của kênh Zalo (đăng nhập QR, vòng đọc Hộp thư, bot trả lời) vẫn nằm trong

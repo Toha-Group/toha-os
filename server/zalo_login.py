@@ -48,6 +48,10 @@ def _sweep():
 
 
 def _npx_argv():
+    import zalo_cli
+    direct = zalo_cli.direct_command()      # the CLI shipped in third_party/toha-zalo: nothing to download
+    if direct:
+        return direct + ["login", "--json"]
     npx = shutil.which("npx")
     if not npx:
         return None

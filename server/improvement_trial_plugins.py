@@ -44,6 +44,21 @@ _GOAL_FILE = Path(__file__).resolve().parent.parent / "system" / "plugins" / "to
 # the model are rewritten in English for the no-approval flow, and the scope note has its own line for a path the
 # owner refused; `_visible` itself is untouched.
 _GOAL_SOURCE_HASH = "b11000a2fab2f03530adabb2351482447c43e6dcc95d39522d91c59edb4c0274"
+# The bundled Zalo tools show only while a Zalo account is connected. Same pin: the predicate is never called, its one
+# line is answered from the connection list by `_zalo_connected`.
+_ZALO_FILE = _GOAL_FILE.parent.parent / "zalo-extras" / "plugin.py"
+_ZALO_SOURCE_HASH = "5f2aaadbdfa396cf92cdcb7cd55f0942b19931b6a89f856bad3ecc08386a71ad"
+
+
+def _zalo_connected() -> bool:
+    import mcp_store
+    return any(c["connector_id"] == "zalo" and c["enabled"] for c in mcp_store.list_connections())
+
+
+# slug -> (audited file, its hash, the predicate's name, what the predicate answers for an ordinary owner)
+def _audited_visibility(slug: str) -> tuple:
+    return {"toha-goal": (_GOAL_FILE, _GOAL_SOURCE_HASH, "_visible", lambda: False),
+            "zalo-extras": (_ZALO_FILE, _ZALO_SOURCE_HASH, "_connected", _zalo_connected)}.get(slug, (None, "", "", None))
 
 
 def _plain(value):
@@ -429,13 +444,14 @@ class PluginCapabilityProjection:
                 if vis is not None and not skipped:
                     visibility = function(vis, pdir)
                     module = sys.modules.get(vis.__module__)
-                    if (source != "bundled" or lp.slug != "toha-goal" or pdir / "plugin.py" != _GOAL_FILE
-                            or hashlib.sha256(observation.read(pdir, "plugin.py", required=True).encode("utf-8")).hexdigest() != _GOAL_SOURCE_HASH
-                            or vis.__name__ != "_visible" or type(module) is not types.ModuleType or vis.__globals__ is not module.__dict__):
+                    known_file, known_hash, known_name, answer = _audited_visibility(lp.slug)
+                    if (source != "bundled" or known_file is None or pdir / "plugin.py" != known_file
+                            or hashlib.sha256(observation.read(pdir, "plugin.py", required=True).encode("utf-8")).hexdigest() != known_hash
+                            or vis.__name__ != known_name or type(module) is not types.ModuleType or vis.__globals__ is not module.__dict__):
                         raise ValueError("unsupported_plugin_visibility")
-                    # The verified source's ordinary owner/no-agent branch is false.
+                    # toha-goal: the verified source's ordinary owner/no-agent branch is false.
                     # No call to GoalStore, agent_gate or this callback is permitted.
-                    skipped = True
+                    skipped = not answer()
                 if not skipped:
                     visible.add(tool["name"])
                 tools.append({"metadata": scalar, "handler": handler, "check": checker,

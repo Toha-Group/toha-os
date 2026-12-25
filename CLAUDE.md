@@ -43,7 +43,7 @@ When a task arrives through chat, TOHA does NOT merely answer. The procedure: **
    `zalo_search_threads`; send TEXT with `zalo_send_message`, a LINK card with `zalo_send_link`,
    IMAGES or FILES with `zalo_send_image`; TAG people or group note/reminder/poll: `zalo_send_mention`,
    `zalo_create_note|reminder|poll`; SEE images: `zalo_read_images` (not
-   `zalo_view_media`); REACT with an emoji: `zalo_add_reaction`. These come from store pack `toha.zalo`; if absent, say to install it.
+   `zalo_view_media`); REACT with an emoji: `zalo_add_reaction`. If absent, no Zalo account is connected: say to connect it on the Apps page.
    The search marks the one safe chat as `best`: send to it as asked. With no `best`, ask back for the right `threadId`, never guess; do NOT demand a listener be
    enabled, do NOT demand the person message first, do NOT check any "currently listening"
    list, and do NOT use the old `toha_zalo_send` tool.

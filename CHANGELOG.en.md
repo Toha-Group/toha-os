@@ -8,6 +8,7 @@ Newest release first. You can also read it inside the app under **Settings → U
 ### Added
 - **The first TOHA OS release.** Name, documentation and installers carry the TOHA brand.
 - **Install with one sentence.** Give the repo link to Claude Code or Codex and say "install TOHA OS for me".
+- **Zalo works right after the QR scan.** The Zalo program and its extra tools (images, files, mentions, notes, reminders, polls, reading images, friends) ship inside the app, with nothing to download or install. They stay hidden until a Zalo account is connected.
 ### Changed
 - **TOHA OS does not count installs.** Your machine sends nothing on its own about how you use TOHA.
 - **No more buy buttons and no request for a GitHub star.**

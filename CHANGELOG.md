@@ -8,6 +8,7 @@ Bản mới nhất ở trên cùng. Xem ngay trong app tại **Cài đặt → C
 ### Thêm mới
 - **Bản TOHA OS đầu tiên.** Tên, tài liệu và bộ cài mang thương hiệu TOHA.
 - **Cài bằng một câu nói.** Đưa link repo cho Claude Code hoặc Codex rồi nói "cài TOHA OS giúp tôi".
+- **Zalo dùng được ngay sau khi quét QR.** Chương trình Zalo và các công cụ mở rộng (gửi ảnh, file, tag người, ghi chú, nhắc hẹn, poll, đọc ảnh, kết bạn) đi sẵn trong app, không phải tải hay cài thêm. Chưa đấu Zalo thì chúng tự ẩn.
 ### Thay đổi
 - **TOHA OS không đếm lượt cài.** Máy không tự gửi thông tin nào về việc bạn đang dùng TOHA.
 - **Không còn nút mua gói và lời mời tặng sao.**

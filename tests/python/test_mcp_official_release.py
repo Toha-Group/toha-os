@@ -163,7 +163,8 @@ check("a new connection takes the catalog command", resolved_of(cid_new)["args"]
 cid_zalo, _ = mcp_store.add_connection("zalo", {
     "label": "zalo-old", "command": "npx", "args": ["-y", "zalo-agent-cli", "mcp", "start"]})
 check("old unpinned Zalo connection moves to the pinned command",
-      resolved_of(cid_zalo)["args"] == zalo["args"], resolved_of(cid_zalo)["args"])
+      (resolved_of(cid_zalo)["command"], resolved_of(cid_zalo)["args"]) == zalo_cli.local_launch(zalo["command"], zalo["args"])
+      and resolved_of(cid_zalo)["args"][0] == str(zalo_cli.bundled_entry()), resolved_of(cid_zalo)["args"])
 for c in raw["connectors"]:
     for cu in c.get("lenh_cu") or []:
         check(f"{c['id']}: an old command is never the current one",

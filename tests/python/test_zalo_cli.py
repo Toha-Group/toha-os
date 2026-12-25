@@ -32,6 +32,7 @@ import zalo_cli as Z  # noqa: E402
 EMPTY = Path(tempfile.mkdtemp(prefix="zcli-empty-"))
 Z.install_dir = lambda: EMPTY / "tools" / Z.CLI_NAME
 Z.AUTO_INSTALL = False
+Z.BUNDLED_ENTRY = None       # đường dự phòng khi thiếu tệp CLI đi kèm; tệp đi kèm thử ở test_zalo_bundled.py
 
 fails = []
 

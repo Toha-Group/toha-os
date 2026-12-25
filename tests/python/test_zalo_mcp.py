@@ -71,7 +71,7 @@ guide_url = "https://git.tohaos.invalid/toha-os/blob/docs/12-zalo.md"
 check("catalog trỏ nút hướng dẫn đến doc qua git.tohaos.invalid", zalo["auth"]["guide_url"] == guide_url)
 check("doc nêu đủ mười một tool và link repo toha-zalo",
       all(name in doc for name in expected_read | {"zalo_mark_read", "zalo_send_message", "zalo_review_join_requests"})
-      and "https://git.tohaos.invalid/toha-zalo" in doc)
+      and "third_party/toha-zalo/README.md" in doc)
 check("prompt cho gửi trực tiếp, không phụ thuộc listener/tool cũ",
       "do NOT demand a listener be" in prompt
       and 'do NOT check any "currently listening"' in prompt

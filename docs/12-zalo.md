@@ -18,7 +18,7 @@
 > Dùng cả ba cùng lúc cũng được, chúng không đụng nhau.
 
 TOHA kết nối Zalo cá nhân bằng MCP của
-[`toha-zalo`](https://git.tohaos.invalid/toha-zalo), bản CLI Zalo riêng của TOHA. Chỉ có
+[`toha-zalo`](../third_party/toha-zalo/README.md), bản CLI Zalo riêng của TOHA. Chỉ có
 một tiến trình MCP: đăng nhập QR, đọc hoặc tìm hội thoại và gửi tin qua các tool của nó.
 
 > `toha-zalo` dùng API Zalo không chính thức qua `zca-js`. Zalo không hỗ trợ cách
@@ -27,14 +27,12 @@ một tiến trình MCP: đăng nhập QR, đọc hoặc tìm hội thoại và 
 
 ## Cần chuẩn bị
 
-- Node.js 20 trở lên trên máy hoặc VPS chạy TOHA, và máy tải được từ GitHub (lần đầu).
+- Node.js 20 trở lên trên máy hoặc VPS chạy TOHA.
 - Điện thoại đã đăng nhập tài khoản Zalo cần kết nối.
 - TOHA đã được khởi động và bạn đăng nhập được dashboard.
 
-TOHA ghim `toha-zalo` theo tag phát hành (hiện là `v1.2.0`) và cài thẳng từ tarball của tag
-đó trên GitHub, không cần tài khoản npm hay Git. Chỉ thư viện `zca-js` bên dưới đi theo bản chính
-thức trên npm. Từ 0.83.0 TOHA thay `zalo-agent-cli` 1.6.2 của tác giả ngoài bằng bản riêng này;
-kết nối đã đăng nhập từ trước tự chuyển sang mà không phải quét QR lại.
+Chương trình Zalo (`toha-zalo` 1.16.0) đi kèm sẵn trong TOHA, ở thư mục `third_party/toha-zalo/`, gồm cả các thư viện
+nó cần. Quét QR là dùng được, không phải tải hay cài thêm gì.
 
 ## Kết nối bằng QR
 
@@ -145,23 +143,19 @@ Từ TOHA 0.84.2 (toha-zalo 1.1.0), TOHA biết ai vừa vào nhóm và vào **l
   vào nhóm. Người vào trước khi có tính năng này, hoặc trong lúc máy chạy TOHA tắt, thì không có
   trong nhật ký.
 
-## Gói Zalo mở rộng (TOHA Store)
+## Công cụ Zalo mở rộng
 
-Ba nhóm tool dưới đây (đọc ảnh, gửi ảnh và file, tag người cùng ghi chú, nhắc hẹn, poll) bù đúng
-chỗ MCP chuẩn còn thiếu. Từ 0.73.0 chúng nằm trong gói **`toha.zalo`** trên TOHA Store thay vì
-đi sẵn trong app, để ai không dùng Zalo thì không phải mang theo:
+Các tool dưới đây (đọc ảnh, gửi ảnh và file, tag người cùng ghi chú, nhắc hẹn, poll) và nhóm tool kết bạn bù đúng chỗ MCP
+chuẩn còn thiếu. Chúng đi sẵn trong app, plugin tên **Zalo mở rộng** ở trang Công cụ:
 
-- **Quét QR Zalo xong là TOHA mời cài gói**, qua đúng màn hình đồng ý của kho: liệt kê từng tệp
-  mã, công tắc "chạy ngay" bật sẵn vì bạn vừa tự đấu Zalo. Bấm Cài là có đủ tool.
-- **Máy đã đấu Zalo từ trước** thì trang Ứng dụng hiện dải nhắc kèm nút **Cài gói đi kèm**.
-  TOHA không bao giờ tự cài gói có mã mà không hỏi.
-- Kết nối Zalo, Hộp thư và chatbot Zalo vẫn ở trong app, chạy bình thường dù chưa cài gói. Thiếu
-  gói thì chỉ thiếu các tool mở rộng.
+- **Quét QR Zalo xong là có đủ tool**, không phải cài thêm gì.
+- **Chưa đấu Zalo thì tool tự ẩn**, nên ai không dùng Zalo cũng không bị rối.
+- Muốn tắt thì gạt công tắc của plugin. Kết nối Zalo, Hộp thư và chatbot Zalo vẫn chạy bình thường.
 
 ## Đọc ảnh trong nhóm
 
 MCP của Zalo chỉ trả **đường link** của ảnh, giữ tin trong 2 giờ, và `zalo_view_media` mở ảnh
-bằng trình xem ảnh của máy chủ chứ không đưa cho bộ não. Nên gói `toha.zalo` có tool
+bằng trình xem ảnh của máy chủ chứ không đưa cho bộ não. Nên TOHA có thêm tool
 `zalo_read_images`:
 
 | Tool | Công dụng | Mức thao tác |
@@ -179,13 +173,13 @@ Nói trong chat như bình thường, ví dụ “xem ảnh hoá đơn chị Lan
   chép nguyên văn chữ và số trong ảnh. Chưa đăng nhập ChatGPT ở trang Model thì vẫn tải được ảnh,
   chỉ thiếu phần tả.
 
-Phần ChatGPT xem ảnh nằm trong app (plugin có sẵn `image-chatgpt`, tool `toha_describe_image`),
-nên xem được cả mọi ảnh khác trong brain, có cài gói Zalo hay không.
+Phần ChatGPT xem ảnh là plugin riêng (`image-chatgpt`, tool `toha_describe_image`), nên xem được cả
+mọi ảnh khác trong brain, có dùng Zalo hay không.
 
 ## Gửi ảnh và file
 
 `zalo_send_message` ở trên **chỉ gửi được chữ**. Muốn gửi ảnh (ví dụ ảnh TOHA vừa tạo) hay
-file (báo cáo PDF, bảng tính) thì dùng tool `zalo_send_image` trong gói `toha.zalo`. Nó dùng
+file (báo cáo PDF, bảng tính) thì dùng tool `zalo_send_image`. Nó dùng
 đúng tài khoản Zalo bạn đã quét QR.
 
 | Tool | Công dụng | Mức thao tác |
@@ -233,8 +227,8 @@ Zalo, vì kết nối mới sẽ đá MCP ra.
 
 ## Tag người, ghi chú, nhắc hẹn và poll
 
-`zalo_send_message` chỉ gửi chữ nên không tag được ai, và MCP của Zalo cũng không có ghi chú, nhắc hẹn hay poll. Gói
-`toha.zalo` bù đúng các chỗ đó bằng năm tool, mọi bộ não đều gọi được:
+`zalo_send_message` chỉ gửi chữ nên không tag được ai, và MCP của Zalo cũng không có ghi chú, nhắc hẹn hay poll. TOHA
+bù đúng các chỗ đó bằng năm tool, mọi bộ não đều gọi được:
 
 | Tool | Công dụng | Mức thao tác |
 |---|---|---|
@@ -304,8 +298,8 @@ hỏi TOHA; MCP có thể dùng `zalo_get_messages` cho tin đang đệm hoặc
 
 ## Xử lý lỗi
 
-- **Không hiện QR**: kiểm tra `node --version` phải từ 20 trở lên và máy truy cập được npm và
-  GitHub (`codeload.github.com`).
+- **Không hiện QR**: kiểm tra `node --version` phải từ 20 trở lên và máy truy cập được Zalo
+  (`id.zalo.me`).
 - **QR hết hạn**: đóng cửa sổ kết nối rồi bấm **Kết nối** để tạo mã mới.
 - **Không thấy cuộc chat**: thử `zalo_search_threads`; nếu cần tin cũ, dùng
   `zalo_get_history` thay vì chỉ dùng `zalo_get_messages`.
@@ -322,6 +316,6 @@ hỏi TOHA; MCP có thể dùng `zalo_get_messages` cho tin đang đệm hoặc
 
 ## Tham khảo
 
-- [Repository `toha-zalo`](https://git.tohaos.invalid/toha-zalo)
+- [Mã nguồn và giấy phép của `toha-zalo`](../third_party/toha-zalo/README.md)
 - [zca-js](https://github.com/RFS-ADRENO/zca-js), thư viện nói chuyện với Zalo bên dưới
 - [Kết nối và phân quyền MCP trong TOHA](09-mcp-va-so-lieu.md)

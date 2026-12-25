@@ -62,7 +62,7 @@ Hard rules, each one **important** when broken:
 - `CLAUDE.md` is the system prompt of every TOHA chat turn: dev-only rules belong in `docs/quy-uoc-dev.md`,
   not there.
 - Agents and workflows live flat at the brain root (`agents/`, `workflows/`), never in `TOHA/agents/`.
-- New Zalo tools go into the `zalo-extras` plugin of the `toha.zalo` store pack, not into a new plugin.
+- New Zalo tools go into the bundled `system/plugins/zalo-extras` plugin, not into a new plugin.
 - No quotes of the owner's chat words in new text of the diff (code, comments, docs, `CLAUDE.md`, changelog
   fragments), such as an attributed quote `Chủ repo 26/11/2026: "..."`. Write the rule or decision itself in
   neutral words; a date is fine. Rule: `docs/quy-uoc-dev.md`, section "Không trích lời chủ repo".

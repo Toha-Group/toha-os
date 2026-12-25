@@ -2,13 +2,13 @@
 #setupWizard.open{display:block;position:fixed;inset:0;z-index:100000;overflow:auto;overscroll-behavior:contain;padding:0;backdrop-filter:none}
 #setupWizard :where(header,main,aside,nav,footer,section,button,input,select,h1,h2,p,ol,li,small,label,em,strong,b,span,dialog,form,div){all:revert;box-sizing:border-box}
 #setupWizard *{box-sizing:border-box}
-#setupWizard{color-scheme:light;--ink:#242321;--grey:#6b6965;--soft:#f9f8f5;--line:#e6e4e0;--orange:#ec5408;--deep:#b84003;--green:#137451;font:14px/1.55 'Be Vietnam Pro',sans-serif;color:var(--ink);background:#f8f7f4}
+#setupWizard{color-scheme:light;--ink:#242321;--grey:#6b6965;--soft:#f9f8f5;--line:#e6e4e0;--orange:#0774d9;--deep:#0359a9;--green:#137451;font:14px/1.55 'Be Vietnam Pro',sans-serif;color:var(--ink);background:#f8f7f4}
 #setupWizard .welcome{margin:0;min-height:100svh;display:flex;flex-direction:column;background:radial-gradient(ellipse at 24% 50%,#fff0df66,transparent 63%)}
 #setupWizard [hidden]{display:none!important}
 #setupWizard button, #setupWizard input, #setupWizard select{font:inherit;color:inherit}
 #setupWizard button{background:none;border:none;padding:0;cursor:pointer;line-height:1.5;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:background .18s,color .18s,border-color .18s,box-shadow .18s}
 #setupWizard button:disabled{cursor:default}
-#setupWizard button:focus-visible, #setupWizard a:focus-visible{outline:3px solid #cb5703;outline-offset:4px;border-radius:7px}
+#setupWizard button:focus-visible, #setupWizard a:focus-visible{outline:3px solid #0362bb;outline-offset:4px;border-radius:7px}
 #setupWizard button:hover:not(:disabled){color:var(--deep)}
 #setupWizard .ico{vertical-align:middle;width:19px;height:19px;flex-shrink:0;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
 #setupWizard header{display:flex;align-items:center;justify-content:space-between;padding:25px clamp(22px,4.1vw,78px);gap:10px}
@@ -20,21 +20,21 @@
 #setupWizard .help .ico{width:17px;height:17px}
 #setupWizard main{flex:1;display:flex;align-items:center;justify-content:center;padding:12px 4vw 28px}
 #setupWizard .wizard{width:100%;max-width:1080px;display:grid;grid-template-columns:43% minmax(0,1fr);padding:12px;background:#fff;border:1px solid #ece8e1;box-shadow:0 24px 64px -25px #67462824,0 2px 8px #67462806;border-radius:30px;min-height:654px}
-#setupWizard aside{position:relative;overflow:hidden;isolation:isolate;border-radius:21px;background:#fff1da;color:#4c2719}
+#setupWizard aside{position:relative;overflow:hidden;isolation:isolate;border-radius:21px;background:#daedff;color:#172f46}
 #setupWizard .scene{position:absolute;width:100%;height:100%;inset:0;z-index:-1}
 #setupWizard aside h2{margin:0;text-align:center;position:absolute;top:9.6%;width:100%;font-size:clamp(32px,3.1vw,44px);line-height:1.22;letter-spacing:-1.95px;font-weight:700}
 #setupWizard aside span{display:block}
-#setupWizard aside em{font-style:normal;color:#e4530a}
+#setupWizard aside em{font-style:normal;color:#0971d2}
 #setupWizard .content{padding:37px clamp(40px,5vw,76px) 35px;min-width:0;display:flex;flex-direction:column}
 #setupWizard .steps{display:grid;grid-template-columns:repeat(4,1fr);margin:0 -8% 35px;padding:0;list-style:none;position:relative}
 #setupWizard .steps li{position:relative;isolation:isolate}
 #setupWizard .steps li:not(:first-child):before{position:absolute;content:"";top:16px;right:calc(50% + 26px);width:calc(100% - 52px);height:1px;background:var(--line);z-index:-1}
-#setupWizard .steps li.past:before, #setupWizard .steps li.now:before{background:#ffad78}
+#setupWizard .steps li.past:before, #setupWizard .steps li.now:before{background:#78beff}
 #setupWizard .steps button{display:flex;flex-direction:column;gap:9px;font-size:12px;width:100%;color:#76746f}
 #setupWizard .steps b{display:grid;place-items:center;height:33px;width:33px;background:#f6f5f2;border-radius:50%;font:600 14px 'Be Vietnam Pro';color:#7e7b75}
-#setupWizard .steps .now b{background:var(--orange);color:#fff;box-shadow:0 0 0 5px #fff2e9}
-#setupWizard .steps .now button{color:#ce4702;font-weight:600}
-#setupWizard .steps .past b{color:var(--deep);background:#fff0e5}
+#setupWizard .steps .now b{background:var(--orange);color:#fff;box-shadow:0 0 0 5px #e9f4ff}
+#setupWizard .steps .now button{color:#0263be;font-weight:600}
+#setupWizard .steps .past b{color:var(--deep);background:#e5f2ff}
 #setupWizard .steps .past button{color:#43413d}
 #setupWizard .steps .ico{width:17px;stroke-width:2.4}
 #setupWizard section{display:flex;flex-direction:column;flex:1;animation:wzEnter .24s ease-out}
@@ -51,7 +51,7 @@
 #setupWizard input, #setupWizard select{display:block;min-width:0;width:100%;background:white;border:1px solid #dad8d4;outline:none;border-radius:11px;padding:0 14px;height:49px;box-shadow:0 2px 3px #1b130504;transition:.2s border-color,.2s box-shadow}
 #setupWizard .input input{padding-left:44px}
 #setupWizard input::placeholder{color:#96938e}
-#setupWizard input:focus, #setupWizard select:focus{border-color:#f67832;box-shadow:0 0 0 3px #fff0e6}
+#setupWizard input:focus, #setupWizard select:focus{border-color:#1b8cf5;box-shadow:0 0 0 3px #e6f3ff}
 #setupWizard input[aria-invalid=true]{border-color:#c33322}
 #setupWizard input[type=password]{letter-spacing:2px}
 #setupWizard input[type=password]::placeholder{letter-spacing:0}
@@ -65,8 +65,8 @@
 #setupWizard .error{color:#b52f1b}
 #setupWizard .error:empty{display:none}
 #setupWizard .actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;padding-top:27px}
-#setupWizard .primary{background:linear-gradient(#ff6b20,#ee5405);border:1px solid #f05709;color:white;font-weight:600;font-size:15px;min-height:50px;gap:10px;padding:12px 24px;border-radius:12px;box-shadow:inset 0 1px 0 #ffffff30,0 4px 10px #c64d091b}
-#setupWizard .primary:hover:not(:disabled){color:#fff;background:#df4c00;box-shadow:0 4px 14px #bc40032b}
+#setupWizard .primary{background:linear-gradient(#0988ff,#0573db);border:1px solid #0876dd;color:white;font-weight:600;font-size:15px;min-height:50px;gap:10px;padding:12px 24px;border-radius:12px;box-shadow:inset 0 1px 0 #ffffff30,0 4px 10px #c64d091b}
+#setupWizard .primary:hover:not(:disabled){color:#fff;background:#006acd;box-shadow:0 4px 14px #bc40032b}
 #setupWizard .primary:active{transform:translateY(1px)}
 #setupWizard .primary:disabled{filter:grayscale(.6);opacity:.55}
 #setupWizard .full{width:100%}
@@ -79,8 +79,8 @@
 #setupWizard .picks, #setupWizard .summary{display:grid;gap:10px;margin-top:22px}
 #setupWizard .pick, #setupWizard .item{gap:14px;text-align:left;background:white;border-radius:13px;display:flex;align-items:center;justify-content:flex-start;min-width:0;padding:12px 15px}
 #setupWizard .pick{border:1px solid var(--line);width:100%}
-#setupWizard .pick:hover{background:#fffbf7;border-color:#f8c2a0}
-#setupWizard .pick[aria-pressed=true]{border-color:#f3752e;background:#fff8f2;box-shadow:0 0 0 1px #f3752e}
+#setupWizard .pick:hover{background:#f7fbff;border-color:#a0cdf8}
+#setupWizard .pick[aria-pressed=true]{border-color:#1889f2;background:#f2f9ff;box-shadow:0 0 0 1px #1889f2}
 #setupWizard .pick:after{content:"";margin-left:auto;flex:none;width:17px;height:17px;border-radius:50%;border:1px solid #c9c6c1;box-sizing:border-box}
 #setupWizard .pick[aria-pressed=true]:after{border:5px solid var(--orange)}
 #setupWizard .pick>svg{width:27px;height:27px;flex-shrink:0}
@@ -91,7 +91,7 @@
 #setupWizard .item{border-bottom:1px solid var(--line);border-radius:0;padding:14px 0}
 #setupWizard .item>.ico{color:#54745d;background:#eef7f1;box-sizing:content-box;padding:9px;border-radius:11px}
 #setupWizard .item:last-child{border:none}
-#setupWizard .item:last-child>.ico{color:#d96921;background:#fff3e5}
+#setupWizard .item:last-child>.ico{color:#1e76c8;background:#e5f2ff}
 #setupWizard footer{font-size:12px;color:#74716b;text-align:center;padding:0 20px 25px;line-height:1.6}
 #setupWizard footer .ico{width:15px;height:15px;margin-right:5px;vertical-align:-3px}
 #setupWizard dialog{width:min(430px,94vw);padding:29px;border-radius:23px;border:none;color:inherit;box-shadow:0 32px 110px #351d1030}
@@ -111,7 +111,7 @@
 #setupWizard header{padding:18px 5%}
 #setupWizard main{padding:0 4% 20px}
 #setupWizard .wizard{grid-template-columns:1fr;max-width:560px;min-height:0;padding:9px;border-radius:24px}
-#setupWizard aside{height:101px;border-radius:17px;background:#ffebd0}
+#setupWizard aside{height:101px;border-radius:17px;background:#d0e8ff}
 /* Anchor the fade to the illustration itself so it follows its edge at every width. */
 #setupWizard .scene{
   inset:-70px -14px auto auto;height:272px;width:200px;
@@ -198,7 +198,7 @@
 #setupWizard dialog p{font-size:16px;line-height:1.6;margin:8px 0}
 #setupWizard .ways{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:12px;counter-reset:way}
 #setupWizard .ways li{counter-increment:way;border:1px solid var(--line);border-radius:14px;padding:14px 14px 14px 52px;position:relative}
-#setupWizard .ways li:before{content:counter(way);position:absolute;left:14px;top:13px;width:26px;height:26px;border-radius:50%;background:#fff0e5;color:var(--deep);display:grid;place-items:center;font-weight:700;font-size:14px}
+#setupWizard .ways li:before{content:counter(way);position:absolute;left:14px;top:13px;width:26px;height:26px;border-radius:50%;background:#e5f2ff;color:var(--deep);display:grid;place-items:center;font-weight:700;font-size:14px}
 #setupWizard .ways strong{display:block;font-size:16px;font-weight:600;line-height:1.5}
 #setupWizard .cmd{display:flex;align-items:stretch;gap:6px;margin-top:8px}
 #setupWizard .cmd code{flex:1;min-width:0;font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:0}

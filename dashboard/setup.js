@@ -61,9 +61,9 @@
     el("TokenWrap").hidden = el("Remote").hidden = !info.activation_required;
     el("Token").required = !!info.activation_required;
     el("Local").hidden = !info.this_device;
-    // A new owner starts in English even on a Vietnamese browser. Resume an explicit choice.
+    // TOHA OS starts in Vietnamese by default even on an English browser. Resume an explicit choice.
     if (info.needs_setup && !info.setup_done && !window.TohaI18n.daChon()) {
-      await window.TohaI18n.init("en");
+      await window.TohaI18n.init("vi");
     }
     el("Lang").value = window.TohaI18n.lang();
     // A wizard left on the profile step by a page from before 2026-12-14 (then step 2) resumes on it, now step 1.
@@ -179,7 +179,7 @@
   // Step 1 as the account form sends it (app.js, /auth/setup). Language and timezone always go: the boxes start on
   // this browser's own, which beats the server's guess. Names only when the step was not skipped.
   function profile() {
-    const data = { ui_lang: el("Lang").value, tz: el("Tz").value };
+    const data = { ui_lang: el("Lang").value, output_language: "interface", tz: el("Tz").value };
     if (!profileSkipped) data.names = names();
     return data;
   }

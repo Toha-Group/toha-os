@@ -64,7 +64,7 @@
 
   // ── Linh vật: đúng ngôi sao cam của logo TOHA (dashboard/logo.svg) ─────────────────────
   // Chủ repo 25/10: "lấy sao giống hình icon toha sẵn có". Cùng đường hình, cùng màu thân
-  // #FD6100 và viền #FBBA9C với logo; chỉ đổi nét mặt theo từng màn:
+  // #127ce0 và viền #b9dafa với logo; chỉ đổi nét mặt theo từng màn:
   //   vui   - mắt cười ^^ y như logo (màn mời);
   //   mong  - mắt tròn dài như linh vật đang sống, ngước lên chờ (màn "tặng xong chưa");
   //   thuong - mắt hình tim (màn cảm ơn).

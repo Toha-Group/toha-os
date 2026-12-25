@@ -159,16 +159,9 @@
     return ds;
   }
 
-  /* Ngôn ngữ đầu tiên trong danh sách trình duyệt CÓ từ điển. Không cái nào có thì DU_PHONG.
-   * Không khai danh sách ngôn ngữ ở client: hỏi thẳng file, thêm `xx.json` là tự được nhận. */
+  /* TOHA OS defaults to Vietnamese on first launch instead of browser language guessing. */
   function _doan_tu_trinh_duyet() {
-    var ds = _ngon_ngu_trinh_duyet();
-    function thu(i) {
-      if (i >= ds.length) return Promise.resolve(DU_PHONG);
-      if (ds[i] === GOC || ds[i] === DU_PHONG) return Promise.resolve(ds[i]);
-      return _thu(ds[i]).then(function (d) { return d ? ds[i] : thu(i + 1); });
-    }
-    return thu(0);
+    return Promise.resolve(GOC);
   }
 
   /* Nạp từ điển. Gọi MỘT lần lúc khởi động, TRƯỚC khi vẽ.

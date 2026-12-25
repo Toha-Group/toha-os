@@ -54,6 +54,7 @@ _DEFAULT = {
     # Việt, nhưng chatbot đối ngoại trả lời tiếng Nhật.
     "locale": {
         "ui_lang": "",
+        "output_language": "interface",
         "reply_lang": "auto",              # always "auto", see above
         "tz": "Asia/Ho_Chi_Minh",
         "currency": "VND",
@@ -2366,7 +2367,7 @@ def provision_admin_from_env():
         if not cfg.get("setup_done") and not owner_known(cfg):
             cfg["setup_step"] = 2
             if not cfg.get("locale", {}).get("ui_lang"):
-                cfg.setdefault("locale", {}).update(ui_lang="en", ui_lang_nguon="chon")
+                cfg.setdefault("locale", {}).update(ui_lang="vi", ui_lang_nguon="chon")
         h, salt = hash_password(pw)
         cfg["auth"] = {**kept_totp(cfg), "username": user, "password_hash": h, "salt": salt,
                        "env_applied": marker}

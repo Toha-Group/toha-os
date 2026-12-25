@@ -71,10 +71,9 @@
     pink:       { key: "pet.color.pink",       sun: ["#C67FAB", "#EDB9D6", "#F0DFE9"], moon: ["#D1A2BF", "#E4CCDB", "#2D1D27"] },
     slate:      { key: "pet.color.slate",      sun: ["#7B8794", "#B8C4CD", "#E0E4E8"], moon: ["#969EA7", "#B7BDC3", "#222528"] },
     cocoa:      { key: "pet.color.cocoa",      sun: ["#79604F", "#BFA38A", "#E8DFD5"], moon: ["#A89080", "#C0B0A5", "#2C241E"] },
-    // CAM là màu THƯƠNG HIỆU từ 0.64.47: trùng đúng logo (thân #FD6100, viền #FBBA9C, xem
-    // dashboard/logo.svg). Tông tối đặt tay rực hơn công thức chung (công thức ra #F59C65, nhạt
-    // lệch hẳn logo) nhưng vẫn đúng luật test_pet_bang_mau: cùng sắc, không chói, không nhạt.
-    cam:        { key: "pet.color.cam",        sun: ["#FD6100", "#FBBA9C", "#F6DBD0"], moon: ["#F76F1C", "#F2AD8D", "#2D221D"] },
+    // TOHA Blue is the default brand palette matching dashboard/logo.svg (#127CE0).
+    toha:       { key: "pet.color.toha",       sun: ["#127ce0", "#b9dafa", "#e8f1fb"], moon: ["#3d9bf0", "#7dbcf7", "#162335"] },
+    cam:        { key: "pet.color.cam",        sun: ["#F57420", "#F8BE97", "#F6DBD0"], moon: ["#F07E32", "#E8AA7E", "#2D221D"] },
     nang:       { key: "pet.color.nang",       sun: ["#F5D014", "#F6E27E", "#F6EFD0"], moon: ["#ECD14B", "#EDDC87", "#2D2A1D"] },
     chanh:      { key: "pet.color.chanh",      sun: ["#93B12F", "#C0D775", "#E9EFD7"], moon: ["#B1CB5D", "#C6D68F", "#292D1D"] },
     bacha:      { key: "pet.color.bacha",      sun: ["#38B286", "#81D4B6", "#D8EDE6"], moon: ["#63C5A2", "#92D3BB", "#1D2D27"] },
@@ -143,7 +142,7 @@
   // Mặc định là LINH VẬT CHÍNH THỨC: ngôi sao màu cam, trùng logo (chủ dự án chốt 24/09, 0.64.47).
   // `image`: the owner's own picture (a name from the /avatars store, "" = the drawn face). `favicon`: also use that
   // picture as the browser tab icon, so several TOHA open side by side tell apart at a glance (owner, 2026-11-07).
-  var MAC_DINH = { enabled: true, shape: "star", palette: "cam", side: "right", pos: 0.62, size: 72, eye: "den", eyeSize: 1, color: "#fd6100", eyeColor: "#2a62b0", image: "", favicon: true };
+  var MAC_DINH = { enabled: true, shape: "star", palette: "toha", side: "right", pos: 0.62, size: 72, eye: "den", eyeSize: 1, color: "#127ce0", eyeColor: "#2a62b0", image: "", favicon: true };
   // Same name rule as server/avatar_upload.py: 20 hex characters of a content hash plus the real image type.
   var ANH_TEN = /^[0-9a-f]{20}\.(png|jpg|webp|gif)$/;
   function anhHopLe(v) { return typeof v === "string" && ANH_TEN.test(v); }

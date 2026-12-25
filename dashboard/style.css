@@ -21,12 +21,12 @@
   --bg2: #181822;
   --bg3: #22222e;
   --border: #36364c;
-  --accent: #ff7a3c;
+  --accent: #3d9bf0;
   --accent2: #8b5cf6;
   --text: #f3f3fb;
   --text2: #c0c0da;
   --text3: #9a9ab6;
-  --scene-glow: #503752;   /* the haze under the empty-chat scene (console.css), one per theme */
+  --scene-glow: #1a365d;   /* the haze under the empty-chat scene (console.css), one per theme */
   --green: #34d36b;
   --red: #f4565a;
   --yellow: #f0c020;
@@ -36,15 +36,15 @@
 
   /* --- Mực: màu dùng cho CHỮ. Khác --accent/--accent2 (dùng để tô nền, viền,
          quầng sáng). Trên nền tối chữ nhấn phải sáng hơn nền; trên nền trắng nó
-         phải đậm hơn hẳn, nếu bê nguyên #ff7a3c sang chỉ đạt 3.4:1 - đọc mỏi. --- */
+         phải đậm hơn hẳn, nếu bê nguyên #3d9bf0 sang chỉ đạt 3.4:1 - đọc mỏi. --- */
   --text-hi: #ffffff;              /* chữ bật lên khi hover/chọn */
-  --accent-ink: #ffab81;
+  --accent-ink: #7dbcf7;
   --accent2-ink: #d5b5ff;
   /* Cam để TÔ ĐẶC nút có chữ đè lên. Tách khỏi --accent vì tương phản là ĐỐI XỨNG:
      một màu vừa nổi trên nền trắng vừa đỡ được chữ trắng là bất khả. --accent giữ
      cam thương hiệu cho chấm/gạch/viền (không mang chữ), --accent-solid sẫm hơn
      để chữ trắng đặt lên vẫn đạt chuẩn đọc. */
-  --accent-solid: #ff7a3c;
+  --accent-solid: #3d9bf0;
 
   /* --- Mặt phẳng nổi chồng lên nền (nút mờ, thẻ, dòng hover) --- */
   --surface-1: rgba(255, 255, 255, 0.025);
@@ -61,10 +61,10 @@
                                                  mép ngăn kéo trượt - cần tự đặt offset */
 
   /* --- Vùng nhuộm màu nhấn (nền cảnh báo, thẻ chưa đọc, nút chính) --- */
-  --accent-wash: rgba(255, 101, 45, 0.07);
-  --accent-wash-2: rgba(255, 105, 45, 0.12);
-  --accent-line: rgba(255, 130, 67, 0.30);
-  --accent-ring: 0 0 18px rgba(255, 107, 43, 0.20);
+  --accent-wash: rgba(18, 124, 224, 0.07);
+  --accent-wash-2: rgba(18, 124, 224, 0.12);
+  --accent-line: rgba(61, 155, 240, 0.30);
+  --accent-ring: 0 0 18px rgba(18, 124, 224, 0.20);
   --accent2-wash: rgba(159, 104, 255, 0.12);
   --accent2-wash-2: rgba(124, 58, 237, 0.22);
   --accent2-line: rgba(124, 58, 237, 0.4);
@@ -126,44 +126,44 @@
 
   /* --- KHOANG NÃO (.hud-center) --- */
   --brain-bg: radial-gradient(ellipse 55% 55% at 50% 48%,
-    rgba(124, 58, 237, 0.20) 0%, rgba(70, 40, 140, 0.10) 32%,
-    rgba(20, 12, 40, 0.04) 55%, #03030a 78%);
+    rgba(18, 124, 224, 0.20) 0%, rgba(15, 106, 194, 0.10) 32%,
+    rgba(11, 92, 173, 0.04) 55%, #03030a 78%);
   --brain-vignette: radial-gradient(ellipse 70% 70% at 50% 46%,
     transparent 45%, rgba(3, 3, 10, 0.55) 100%);
   --brain-glass: rgba(16, 14, 28, 0.55);
-  --brain-glass-brd: rgba(185, 140, 255, 0.36);
+  --brain-glass-brd: rgba(125, 188, 247, 0.36);
   --brain-glass-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
   --brain-halo: 0 0 12px rgba(0, 0, 0, 0.9);     /* viền chữ để đọc được trên đồ thị */
   --brain-ink: #d9c9ff;                          /* tên vùng khái niệm */
   --brain-ink2: #8a7ab8;                         /* dòng phụ dưới tên vùng */
-  --brain-ink-hot: #ff9d6b;                      /* vùng đang "nóng" */
+  --brain-ink-hot: #7dbcf7;                      /* vùng đang "nóng" */
 }
 
 /* ============================================================================
    TÔNG SÁNG - giấy ngà ấm, mực gần đen, nhấn cam đậm.
-   Nền ngà #FBF9F7 thay vì trắng tinh: bớt chói khi nhìn lâu và hợp với cam
+   Nền ngà #f5f9fe thay vì trắng tinh: bớt chói khi nhìn lâu và hợp với cam
    thương hiệu hơn trắng lạnh. Thẻ/bảng để trắng thật nên vẫn nổi rõ trên nền.
    ========================================================================== */
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #fbf9f7;
+  --bg: #f5f9fe;
   --bg2: #ffffff;
-  --bg3: #f7f4ef;
-  --border: #e7e1da;
-  --accent: #e85d1f;
+  --bg3: #e8f1fb;
+  --border: #d5e2f0;
+  --accent: #127ce0;
   --accent2: #7c3aed;
-  --text: #1c1a24;
+  --text: #0f1729;
   --text2: #55505f;
   --text3: #6e6878;
-  --scene-glow: #ffe3bf;
+  --scene-glow: #dbeafe;
   --green: #15803d;
   --red: #d11f1f;
   --yellow: #96590a;
 
   --text-hi: #08060e;
-  --accent-ink: #b4430d;
+  --accent-ink: #0b5cad;
   --accent2-ink: #6d28d9;
-  --accent-solid: #c2410c;   /* chữ trắng đặt lên đạt 5.2:1 */
+  --accent-solid: #0f6ac2;   /* chữ trắng đặt lên đạt 5.2:1 */
 
   /* Nền sáng thì "nổi lên" = tô SẪM nhẹ, ngược hẳn với nền tối. Sắc nâu ấm
      (60,42,24) thay vì đen thuần để không bị xám xịt trên giấy ngà. */
@@ -178,11 +178,11 @@
   --shadow-3: 0 22px 58px rgba(76, 58, 38, 0.16);
   --shadow-veil: rgba(76, 58, 38, 0.16);
 
-  --accent-wash: rgba(232, 93, 31, 0.075);
-  --accent-wash-2: rgba(232, 93, 31, 0.14);
-  --accent-line: rgba(232, 93, 31, 0.34);
+  --accent-wash: rgba(18, 124, 224, 0.075);
+  --accent-wash-2: rgba(18, 124, 224, 0.14);
+  --accent-line: rgba(18, 124, 224, 0.34);
   /* Quầng toả sáng vô nghĩa trên giấy - đổi thành vòng đặc ôm sát viền. */
-  --accent-ring: 0 0 0 3px rgba(232, 93, 31, 0.13);
+  --accent-ring: 0 0 0 3px rgba(18, 124, 224, 0.13);
   --accent2-wash: rgba(124, 58, 237, 0.10);
   --accent2-wash-2: rgba(124, 58, 237, 0.17);
   --accent2-line: rgba(124, 58, 237, 0.34);
@@ -224,7 +224,7 @@
   --code-ink: #2c2438;
   --tok-c: #6f6880;
   --tok-s: #0a7d3f;
-  --tok-n: #b4430d;
+  --tok-n: #0b5cad;
   --tok-k: #7c3aed;
   --tok-t: #0b5fa5;
   --tok-a: #9a5b00;
@@ -233,7 +233,7 @@
      bằng chính màu giấy (không phải bằng màu đen). */
   --brain-bg: radial-gradient(ellipse 58% 54% at 50% 43%,
       rgba(124, 58, 237, 0.13) 0%, rgba(124, 58, 237, 0.06) 30%,
-      rgba(232, 93, 31, 0.05) 52%, rgba(255, 255, 255, 0) 72%),
+      rgba(18, 124, 224, 0.05) 52%, rgba(255, 255, 255, 0) 72%),
     linear-gradient(176deg, #fffdfc 0%, #faf6f1 46%, #f2ebe2 100%);
   --brain-vignette: radial-gradient(ellipse 74% 74% at 50% 43%,
     transparent 40%, rgba(226, 215, 201, 0.5) 100%);
@@ -244,7 +244,7 @@
   --brain-halo: 0 1px 2px rgba(255, 255, 255, 0.95), 0 0 9px rgba(255, 255, 255, 0.92);
   --brain-ink: #4a3568;
   --brain-ink2: #6f6486;
-  --brain-ink-hot: #c2410c;
+  --brain-ink-hot: #0f6ac2;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html {
@@ -760,8 +760,8 @@ body.vault-thu .hud-body > .hud-left > .vault-expand:hover { color: var(--accent
 }
 :root[data-theme="light"] .graph-timelapse-btn.playing { animation-name: tlPulseLight; }
 @keyframes tlPulseLight {
-  0%, 100% { box-shadow: var(--brain-glass-shadow), 0 0 0 0 rgba(232,93,31,.30); }
-  50% { box-shadow: var(--brain-glass-shadow), 0 0 0 4px rgba(232,93,31,.20); }
+  0%, 100% { box-shadow: var(--brain-glass-shadow), 0 0 0 0 rgba(18, 124, 224,.30); }
+  50% { box-shadow: var(--brain-glass-shadow), 0 0 0 4px rgba(18, 124, 224,.20); }
 }
 .hud-center .concept-labels,
 .hud-center .brain-stats {
@@ -1899,14 +1899,14 @@ textarea.sug-ghosted::placeholder { color: transparent; }
 /* Hands-free: luôn nghe - vòng cam cố định */
 .mic-big.handsfree {
   border-color: var(--accent); color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-line), 0 0 10px rgba(255,107,43,0.35);
+  box-shadow: 0 0 0 2px var(--accent-line), 0 0 10px rgba(18, 124, 224,0.35);
 }
 .mic-big.handsfree.recording {
   border-color: var(--accent); color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-line);
   animation: micpulse-hf 1.2s ease-in-out infinite;
 }
-@keyframes micpulse-hf { 50% { box-shadow: 0 0 0 7px rgba(255,107,43,0); } }
+@keyframes micpulse-hf { 50% { box-shadow: 0 0 0 7px rgba(18, 124, 224,0); } }
 /* Dictation (composer-dictate.js, 0.230.0): the mic records into the text box, the wave button is the voice chat.
    While recording the row swaps to the dictation bar: X, live level meter, timer, stop square, then send. */
 .dict-bar { display: none; flex: 1 1 auto; min-width: 0; align-items: center; gap: 8px; height: 34px; }
@@ -2471,7 +2471,7 @@ textarea.sug-ghosted::placeholder { color: transparent; }
    line-height, so a .s-btn and a .s-btn-ghost side by side are the same height. */
 /* The app's main button is the brand's solid orange (2026-12-13, owner). It was violet, so the one button that says
    "do this" disagreed with every other main button (the bell's Open, a task's Run, the composer). --accent-solid with
-   --on-accent passes AA in both themes: white on #c2410c is 5.2:1 (light), dark text on #ff7a3c (dark). Violet stays
+   --on-accent passes AA in both themes: white on #0f6ac2 is 5.2:1 (light), dark text on #3d9bf0 (dark). Violet stays
    what it already means elsewhere: AI in the inbox (--ib-ai) and news from TOHA (--accent2). */
 .s-btn { background: var(--accent-solid); color: var(--on-accent); border: 1px solid transparent; padding: 7px 16px; border-radius: 8px; font-size: 16px; font-weight: 600; line-height: 1.25; cursor: pointer; }
 .s-btn:hover { opacity: 0.88; }
@@ -3343,7 +3343,7 @@ a.jv-wikilink.jv-wl-miss { color: var(--red); border-bottom-color: var(--red); }
 .jv-mt-ck > * { grid-area: 1 / 1; }
 .jv-mt-ring { width: var(--s); height: var(--s); border-radius: 50%; border: 2px solid var(--text3); box-sizing: border-box;
   transition: border-color .15s, background .15s, transform .12s; }
-.jv-mt-ck:hover .jv-mt-ring { border-color: var(--accent); background: var(--accent-wash, rgba(255,122,60,.12)); }
+.jv-mt-ck:hover .jv-mt-ring { border-color: var(--accent); background: var(--accent-wash, rgba(61, 155, 240,.12)); }
 .jv-mt-ck:active .jv-mt-ring { transform: scale(.86); }
 .jv-mt-ck[aria-busy="true"] { opacity: .55; cursor: progress; }
 .jv-mt-ck .ic, .jv-mt-ck .jv-mt-flame { visibility: hidden; }

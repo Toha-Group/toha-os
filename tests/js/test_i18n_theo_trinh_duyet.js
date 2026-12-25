@@ -68,20 +68,20 @@ const cho = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 
   ({ I } = nap({ trinhDuyet: ["en-GB"] }));
   await cho();
-  check("trình duyệt en-GB -> tiếng Anh", I.lang() === "en", I.lang());
-  check("tiếng Anh thì chữ ra đúng bản tiếng Anh", I.t(KHOA) === EN[KHOA], I.t(KHOA));
+  check("trình duyệt en-GB vẫn mặc định Tiếng Việt khi cài mới", I.lang() === "vi", I.lang());
+  check("mặc định Tiếng Việt ra đúng bản tiếng Việt", I.t(KHOA) === VI[KHOA], I.t(KHOA));
 
   ({ I } = nap({ trinhDuyet: ["fr-FR", "de"] }));
   await cho();
-  check("trình duyệt không có từ điển nào -> tiếng Anh, không phải tiếng Việt", I.lang() === "en", I.lang());
+  check("trình duyệt không có từ điển nào vẫn mặc định Tiếng Việt", I.lang() === "vi", I.lang());
 
   ({ I } = nap({ trinhDuyet: ["ja", "vi"] }));
   await cho();
-  check("bỏ qua thứ tiếng chưa có, lấy cái kế tiếp có từ điển", I.lang() === "vi", I.lang());
+  check("bỏ qua ngôn ngữ trình duyệt, mặc định Tiếng Việt", I.lang() === "vi", I.lang());
 
   ({ I } = nap({ trinhDuyet: [] }));
   await cho();
-  check("không biết gì về trình duyệt -> tiếng Anh", I.lang() === "en", I.lang());
+  check("không biết gì về trình duyệt -> mặc định Tiếng Việt", I.lang() === "vi", I.lang());
 
   // ---- 2. Đã chọn thì giữ, bất kể trình duyệt ----
   ({ I } = nap({ trinhDuyet: ["en-US"], luu: "vi" }));
@@ -107,9 +107,9 @@ const cho = (ms = 30) => new Promise((r) => setTimeout(r, ms));
   // ---- 3. Suy biến: thứ tiếng thứ ba -> en -> vi -> khoá ----
   const xx = { [KHOA]: "XX!" };
   const chiVi = Object.keys(VI).find((k) => !(k in EN));   // thường là không có
-  ({ I } = nap({ trinhDuyet: ["xx"], tuDien: { vi: VI, en: EN, xx } }));
+  ({ I } = nap({ luu: "xx", tuDien: { vi: VI, en: EN, xx } }));
   await cho();
-  check("trình duyệt xx có từ điển xx.json -> chọn xx", I.lang() === "xx", I.lang());
+  check("ngôn ngữ đã chọn xx có từ điển xx.json -> chọn xx", I.lang() === "xx", I.lang());
   check("khoá có trong xx dùng bản xx", I.t(KHOA) === "XX!", I.t(KHOA));
   const khac = Object.keys(EN).find((k) => k !== KHOA && VI[k] !== EN[k] && !/[{}]/.test(EN[k]));
   check("khoá xx chưa dịch rơi về TIẾNG ANH, không phải tiếng Việt", I.t(khac) === EN[khac], I.t(khac));

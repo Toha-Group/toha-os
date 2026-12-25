@@ -36,8 +36,7 @@ SIZES = (192, 512)
 WORK = 2048            # drawing size before the final downscale
 SAFE_RADIUS = 0.40     # the maskable safe zone, as a share of the side
 FIT_RADIUS = 0.395     # where the farthest tip lands: a hair inside, so resampling never pushes it over
-BACKGROUND = (255, 241, 230, 255)   # cream (#FFF1E6), the owner's pick (07/12/2026): the circle stays visible on a
-                                    # dark home screen, in a warm tone that matches the orange star
+BACKGROUND = (232, 241, 251, 255)   # cool TOHA blue tint (#E8F1FB) matching the blue star logo
 SOLID = 8              # alpha above this counts as part of the star when measuring its tips: the whole visible
                        # fringe, so the safe-zone test (tests/js/test_home_icon_maskable.js) keeps a margin
 

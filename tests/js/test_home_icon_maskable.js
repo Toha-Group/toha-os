@@ -78,19 +78,19 @@ for (const size of [192, 512]) {
     bg[3] === 255 && corners.every(([x, y]) => Array.from(at(x, y)).every((v, k) => v === bg[k])), bg.join(","));
   // Everything outside the safe zone (one pixel of slack for antialiasing) must be plain background.
   const c = (size - 1) / 2, safe = 0.40 * size + 1;
-  let outside = 0, reach = 0, orange = 0;
+  let outside = 0, reach = 0, brandBlue = 0;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const p = at(x, y), r = Math.hypot(x - c, y - c);
       const isBg = Math.abs(p[0] - bg[0]) + Math.abs(p[1] - bg[1]) + Math.abs(p[2] - bg[2]) < 24;
       if (!isBg && r > safe) outside++;
       if (!isBg) reach = Math.max(reach, r / size);
-      if (p[0] > 230 && p[1] > 80 && p[1] < 120 && p[2] < 30) orange++;   // the star body, #FD6100
+      if (p[0] < 50 && p[1] > 100 && p[1] < 150 && p[2] > 200) brandBlue++;   // the star body, #127CE0
     }
   }
   check(size + ": the whole star sits inside the safe zone (radius 40%)", outside === 0, outside + " pixels outside");
   check(size + ": the star fills the safe zone instead of shrinking to a dot", reach > 0.37, reach.toFixed(3));
-  check(size + ": the star body is the logo's orange", orange > size * size * 0.15, orange);
+  check(size + ": the star body is the TOHA blue", brandBlue > size * size * 0.15, brandBlue);
 }
 
 const html = fs.readFileSync(path.join(DASH, "index.html"), "utf8");

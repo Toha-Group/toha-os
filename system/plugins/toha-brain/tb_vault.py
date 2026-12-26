@@ -41,7 +41,7 @@ LABELS = {
         "done_label": "xong",
         "edited_tag": "[đã sửa]",
         "revoked_tag": "[đã thu hồi]",
-        "summary_removed": "[đã gỡ tóm tắt vì có tin bị thu hồi]",
+        "summary_removed": "[đã gỡ tóm tắt vì có tin bị thu hồi hoặc sửa]",
         "sec_decisions": "Quyết định",
         "sec_tasks": "Việc mới",
         "sec_done": "Việc đã xong",
@@ -92,7 +92,7 @@ LABELS = {
         "done_label": "done",
         "edited_tag": "[edited]",
         "revoked_tag": "[revoked]",
-        "summary_removed": "[summary removed: a message was recalled]",
+        "summary_removed": "[summary removed: a message was recalled or edited]",
         "sec_decisions": "Decisions",
         "sec_tasks": "New tasks",
         "sec_done": "Completed tasks",
@@ -273,15 +273,36 @@ class GroupBrainVault:
         line = re.compile(rf"\*\*: {re.escape(self.L['revoked_tag'])}(?: {re.escape(self.L['revoked_tag'])})? \^(m-[0-9a-f]+)[ \t]*$", re.MULTILINE)
         return {bid for rel in self._raw_files(group) for bid in line.findall(self.read_text(rel) or "")}
 
+    def _raw_line(self) -> re.Pattern:
+        """One message line of the raw archive, as `write_raw` writes it."""
+        return re.compile(
+            rf"^(?P<head>- \d\d:\d\d \*\*.*?\*\*:)(?P<quote> _\({re.escape(self.L['reply_label'])}: (?P<said>.*?)\)_)? "
+            rf"(?P<body>.*) \^(?P<id>m-[0-9a-f]+)[ \t]*$", re.MULTILINE)
+
+    def rewrite(self, state: dict, group: dict, msg: dict) -> bool:
+        """Put the new text of a message edited in the chat into its archive line, and remove what the AI made from the
+        old one. False when nothing changed: same text, recalled, or a line the owner deleted."""
+        bid = raw_block_id(msg["id"])
+        body = f"{self.L['edited_tag']} {md_inline(redact(msg['text']))}"
+        for rel in self._raw_files(group):
+            text = self.read_text(rel) or ""
+            m = next((m for m in self._raw_line().finditer(text) if m["id"] == bid), None)
+            if m is None:
+                continue
+            if m["body"] == body or m["body"].startswith(self.L["revoked_tag"]):
+                return False
+            self.write_text(rel, text[:m.start("body")] + body + text[m.end("body"):])
+            self._drop_made_from(state, group, {bid}, {bid: f"{Path(rel).stem} {m['head'][2:7]}"})
+            return True
+        return False
+
     def take_back(self, state: dict, group: dict, gone: set[str]) -> tuple[set[str], list[str]]:
         """Remove messages recalled in the chat (`gone`: archive ids) and everything the AI made from them.
 
         Returns (archive ids of the messages concerned, the recalled texts). A message that quotes a recalled one is
         concerned too: its quote is emptied, and what the AI made from it may repeat the quote. Lines the owner wrote
         carry no source link of ours and stay."""
-        raw_line = re.compile(
-            rf"^(?P<head>- \d\d:\d\d \*\*.*?\*\*:)(?P<quote> _\({re.escape(self.L['reply_label'])}: (?P<said>.*?)\)_)? "
-            rf"(?P<body>.*) \^(?P<id>m-[0-9a-f]+)[ \t]*$", re.MULTILINE)
+        raw_line = self._raw_line()
         tag = self.L["revoked_tag"]
         pages = {rel: self.read_text(rel) or "" for rel in self._raw_files(group)}
         texts, known, when = [], set(), {}
@@ -460,6 +481,18 @@ class GroupBrainVault:
             fresh = (block not in emitted) or (emitted[block] == batch_id)
             return block, fresh
 
+        def once_open(task: dict) -> tuple[str, bool]:
+            """`once` for a task: one that was ticked is over, so the same words said later are a new task ("send the
+            weekly report"). A line the owner deleted, or a task still open, is not noted again."""
+            said_at = max(messages[n - 1].get("ts", 0) for n in task["refs"])
+            finished = {t["id"]: t.get("done_at") or 0 for t in group.get("tasks", []) if t.get("done")}
+            block, fresh = once("v", task["text"])
+            turn = 1
+            while not fresh and ticks.get(block) and said_at > finished.get(block, 0):
+                turn += 1
+                block, fresh = once("v", f"{task['text']} #{turn}")
+            return block, fresh
+
         def put(rel: str, header: str, block: str, fresh: bool, line: str) -> None:
             if not fresh:
                 return
@@ -468,6 +501,7 @@ class GroupBrainVault:
             emitted[block] = batch_id
 
         page_sections: dict[str, list[str]] = {}
+        ticks = self.task_lines()
 
         def add_section(title: str, line: str) -> None:
             page_sections.setdefault(title, []).append(line)
@@ -483,7 +517,7 @@ class GroupBrainVault:
                 f"- {now['date']} | {md_inline(dec['text'], 600)}{by_str} | {group_link} | {src}")
 
         for task in result.get("tasks", []):
-            block, fresh = once("v", task["text"])
+            block, fresh = once_open(task)
             owner_str = f" - {md_inline(task['owner'], 80)}" if task.get("owner") else ""
             due_str = f" | {self.L['due_label']}: {md_inline(task['due'], 60)}" if task.get("due") else ""
             meta = f"{owner_str}{due_str}"
@@ -507,7 +541,7 @@ class GroupBrainVault:
             if not found:
                 continue
             self.tick_task(done_id, now["date"])
-            found["done"] = True
+            found["done"], found["done_at"] = True, messages[-1].get("ts", 0)
             add_section(self.L["sec_done"], f"- {md_inline(found['text'], 600)} | "
                                             f"[[{self.tasks_file()[:-3]}#^{done_id}|{self.L['home_open_link']}]]")
 
@@ -595,10 +629,16 @@ class GroupBrainVault:
         if updated != cur:
             self.write_text(rel, updated)
 
+    def _is_mine(self, group: dict) -> bool:
+        """Whether this group is archived in this brain: another brain's groups are not named on this one's home page."""
+        root = group.get("brain_root")
+        return Path(root).resolve() == self.root if root else self.abs_path(f"{self.dirs['raw']}/{group['note']}").is_dir()
+
     def write_home(self, state: dict, is_tracked: Callable[[str], bool], now_ts: float) -> None:
         ticks = self.task_lines()
         groups = sorted(
-            [g for g in (state.get("groups") or {}).values() if g.get("note") and g.get("message_count", 0) > 0],
+            [g for g in (state.get("groups") or {}).values()
+             if g.get("note") and g.get("message_count", 0) > 0 and self._is_mine(g)],
             key=lambda g: g.get("last_message_at", 0),
             reverse=True,
         )

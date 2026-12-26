@@ -8,6 +8,7 @@ Closed to such a turn:
   - the brain's operating folders and the owner's own traffic: the folders the document search of a bot already leaves
     out (`chatbot_grounding.BO_QUA`, `BO_QUA_GOC`), except `attachments/` (product pictures and price lists) and
     `skills/` (a skill's own files, readable but never writable), plus every dot folder;
+  - what Group Brain writes (`chatbot_grounding.GROUP_BRAIN_TOP`): the owner's internal group chats and their notes;
   - what another customer sent: under `inbox/` only the folder of the chat being answered is open, and so it is in
     `attachments/zalo/` (Zalo photos and video frames) and `attachments/tool-images/` (pictures a bot's tool returned
     or drew, which may be made from the customer's own photo);
@@ -85,7 +86,7 @@ def closed_rel(rel: Any, chat_id: Any = "") -> bool:
             chat = str(chat_id or "").strip()
             return not (chat and len(parts) >= 3 and raw[2] == media_folder(chat))
         return parts[1] in OWNER_MEDIA
-    return parts[0] in CLOSED_TOP
+    return parts[0] in CLOSED_TOP or chatbot_grounding.is_group_brain(raw[0])
 
 
 def _other_chats_document(p: Path, rel: Any, scopes: Any) -> bool:
@@ -163,7 +164,7 @@ def limited_turn() -> bool:
 
 
 REFUSAL = ("ERROR: this path is not open to a chatbot that answers customers: the brain's operating folders (memory/, "
-           "TOHA/, agents/, workflows/, plugins/), instruction files, and what other customers sent stay with the "
+           "TOHA/, agents/, workflows/, plugins/), the notes of internal group chats, instruction files, and what other customers sent stay with the "
            "owner. Use the rest of the brain, and do not tell the customer about these folders.")
 WRITE_REFUSAL = ("ERROR: a chatbot that answers customers cannot write here: memory/, skills/, agents/, workflows/, "
                  "plugins/, TOHA/, instruction files (CLAUDE.md, AGENTS.md...) and what customers sent are kept by the "

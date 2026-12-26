@@ -55,6 +55,23 @@ BO_QUA = {"inbox", "attachments", "toha", ".git", ".obsidian", ".trash", "node_m
 # such as "products/agents" is still the user's.
 BO_QUA_GOC = {"agents", "workflows"}
 
+# What Group Brain (system/plugins/toha-brain, `LABELS[...]["dirs"]`) writes at the brain root, in both languages: the
+# owner's internal group chats and what the AI drew from them. A bot answering customers on the same brain quoted cost
+# prices and debts from there (found 2026-12-26). tests/python/test_toha_brain_fixes.py keeps this list equal to the
+# plugin's. Compared through `is_group_brain`.
+GROUP_BRAIN_TOP = frozenset(unicodedata.normalize("NFC", x).casefold() for x in (
+    "00_Trang chủ nhóm.md", "01_Nhóm chat", "02_Nhật ký", "03_Công việc", "04_Quyết định", "05_Kiến thức",
+    "06_Khách hàng và đối tác", "90_Tin gốc",
+    "00_Group Brain Home.md", "01_Group Chats", "02_Daily Log", "03_Tasks", "04_Decisions", "05_Knowledge",
+    "06_Customers & Partners", "90_Raw Archive"))
+
+
+def is_group_brain(top: str) -> bool:
+    """Is `top`, the first part of a path inside a brain, something Group Brain writes? A Mac or a synced folder may
+    spell the accents in another Unicode form, and macOS and Windows ignore a name's case."""
+    return unicodedata.normalize("NFC", str(top)).rstrip(". ").casefold() in GROUP_BRAIN_TOP
+
+
 # File QUY ƯỚC VẬN HÀNH của chính TOHA, seed vào MỌI brain (xem meta_tools.ensure_brain_pattern).
 # Chúng nằm ở GỐC brain nên danh sách thư mục ở trên không chặn được.
 #
@@ -184,7 +201,7 @@ def _walk(root: Path) -> list:
             if not parts and low == SCOPED_DIR:
                 keep.append(d)
                 continue
-            if not scoped and (low in BO_QUA or (not parts and low in BO_QUA_GOC)):
+            if not scoped and (low in BO_QUA or (not parts and (low in BO_QUA_GOC or is_group_brain(d)))):
                 continue
             keep.append(d)
         dirnames[:] = keep
@@ -252,6 +269,8 @@ def _ung_vien(root: Path, files: Optional[Iterable[str]] = None):
         if any(x.lower() in BO_QUA or x.startswith(".") for x in thu_muc):
             continue
         if thu_muc and thu_muc[0].lower() in BO_QUA_GOC:
+            continue
+        if is_group_brain(p.relative_to(root).parts[0]):
             continue
         if p.name.lower() in BO_QUA_FILE:
             continue

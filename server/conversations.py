@@ -744,6 +744,22 @@ def _tai_khoan_id(kenh: str, account_id: str) -> str:
     return f"{kenh}:{account_id}"
 
 
+def _apply_edit(db, conv_id: int, msg_id: int, e: dict) -> None:
+    """A stored message the sender edited on the channel (`metadata["edited_at"]`): keep the new words, in the row of the
+    old ones. A recalled message stays empty. Runs inside the transaction of `ghi_su_kien`."""
+    old = db.execute("SELECT text, metadata_json FROM messages WHERE id=?", (msg_id,)).fetchone()
+    meta = _loads(old["metadata_json"], {})
+    meta = meta if isinstance(meta, dict) else {}
+    if meta.get("revoked") or not e["text"].strip() or e["text"] == old["text"]:
+        return
+    db.execute("UPDATE messages SET text=?, metadata_json=? WHERE id=?",
+               (e["text"], _json({**meta, "edited": True, "edited_at": e["metadata"]["edited_at"]}), msg_id))
+    preview = old["text"].strip().replace("\n", " ")[:200]
+    if preview:
+        db.execute("UPDATE conversations SET last_message=? WHERE id=? AND last_message=?",
+                   (e["text"].strip().replace("\n", " ")[:200], conv_id, preview))
+
+
 def ghi_su_kien(ev: dict, dem_chua_doc: bool = True, late: bool = False, seq: Optional[float] = None) -> dict:
     """Đổ MỘT sự kiện chuẩn vào kho: tìm/tạo tài khoản kênh, khách, hội thoại rồi thêm tin.
 
@@ -859,6 +875,8 @@ def ghi_su_kien(ev: dict, dem_chua_doc: bool = True, late: bool = False, seq: Op
                         "SELECT id FROM messages WHERE conversation_id=? AND external_message_id=?",
                         (conv_id, e["external_message_id"])).fetchone()
                     if cu:
+                        if e["metadata"].get("edited_at"):
+                            _apply_edit(db, conv_id, int(cu["id"]), e)
                         db.execute("COMMIT")
                         return {"ok": True, "trung": True, "conversation_id": conv_id,
                                 "message_id": int(cu["id"]), "customer_id": customer_id}
@@ -1157,6 +1175,27 @@ def messages_after(channel: str, account_id: str, external_chat_id: str, after_i
         return [dict(r) for r in rows]
     except Exception as ex:      # noqa: BLE001
         print(f"[conversations] messages after read failed: {type(ex).__name__}: {ex}", file=sys.stderr)
+        return []
+
+
+def edited_after(channel: str, account_id: str, external_chat_id: str, after: float) -> List[dict]:
+    """Messages of one chat edited on the channel after the moment `after` (`metadata["edited_at"]`), the oldest edit
+    first. `[]` on a read error. Never raises."""
+    try:
+        with _lock:
+            rows = _conn().execute(
+                "SELECT m.* FROM messages m JOIN conversations c ON c.id=m.conversation_id"
+                " WHERE c.channel_account_id=? AND c.external_chat_id=? AND instr(m.metadata_json, '\"edited_at\"') > 0",
+                (_tai_khoan_id(channel, account_id), str(external_chat_id))).fetchall()
+        found = []
+        for r in rows:
+            meta = _loads(r["metadata_json"], {})
+            at = float(meta.get("edited_at") or 0) if isinstance(meta, dict) else 0.0
+            if at > after:
+                found.append((at, dict(r)))
+        return [r for _at, r in sorted(found, key=lambda x: (x[0], x[1]["id"]))]
+    except Exception as ex:      # noqa: BLE001
+        print(f"[conversations] edited messages read failed: {type(ex).__name__}: {ex}", file=sys.stderr)
         return []
 
 

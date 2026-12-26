@@ -2925,7 +2925,9 @@ def record_customer_message(cfg: dict, meta: dict, text: str) -> Optional[dict]:
             sender_avatar=meta.get("user_avatar") or "",
             message_type=kind, text=text,
             external_message_id=str(meta.get("message_id") or ""),
-            metadata={"username": meta.get("username") or "", **({"recordings": recordings} if recordings else {})},
+            metadata={"username": meta.get("username") or "", **({"recordings": recordings} if recordings else {}),
+                      # Edited on the channel: the inbox keeps the new words in the same row.
+                      **({"edited_at": meta["edited_at"]} if meta.get("edited_at") else {})},
             # What the channel keeps on the whole conversation (the post a comment sits under, 2026-11-24).
             conversation_metadata=meta.get("conversation_metadata") or {}))
     except Exception as e:

@@ -72,6 +72,11 @@ def _messages_after(channel: str, account_id: str, chat_id: str, after_id: int, 
     return conversations.messages_after(channel, account_id, chat_id, after_id, limit=limit)
 
 
+def _edited_after(channel: str, account_id: str, chat_id: str, after: float) -> list[dict]:
+    import conversations
+    return conversations.edited_after(channel, account_id, chat_id, after)
+
+
 def is_group(channel: str, account_id: str, chat_id: str) -> Optional[bool]:
     """Whether the inbox knows this chat of this account as a group. None: it does not know the chat."""
     import conversations
@@ -111,7 +116,7 @@ class Runtime:
         self.store = GroupBrainStore(state_dir() / "plugins-data" / PLUGIN_SLUG)
         self.engine = GroupBrainEngine(self.store, fetch_after=_messages_after, resolve_brain_root=brain_root,
                                        complete_fn=_ask_ai, commit_fn=_commit, get_tz=_timezone, get_lang=note_lang,
-                                       ai_paused=_ai_paused, is_group=is_group, forget_fn=_forget)
+                                       ai_paused=_ai_paused, is_group=is_group, forget_fn=_forget, fetch_edited=_edited_after)
         self._lock = threading.Lock()
         self._stop: Optional[threading.Event] = None
         self._wake = threading.Event()

@@ -1,8 +1,10 @@
 """Atomic JSON config and state persistence for the Group Brain plugin."""
 from __future__ import annotations
 
+import copy
 import json
 import os
+import sys
 import threading
 import time
 from pathlib import Path
@@ -29,21 +31,50 @@ def group_key(channel: str, account_id: str, chat_id: str) -> str:
     return f"{str(channel).strip().lower()}:{str(account_id).strip()}:{str(chat_id).strip()}"
 
 
-def _atomic_write_json(path: Path, payload: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
+_TRIES = 6      # Windows: an antivirus or a sync program holds a file it just saw for some tens of milliseconds
+
+
+class StoreUnreadable(RuntimeError):
+    """A file of Group Brain is there but cannot be read, its spare copy neither. Never answered with the defaults: they
+    mean "nothing chosen, nothing read yet", and the next save would put them over the real file."""
+
+
+def _patiently(step):
+    for left in range(_TRIES - 1, -1, -1):
+        try:
+            return step()
+        except PermissionError:
+            if not left:
+                raise
+            time.sleep(0.05)
+
+
+def _write_file(path: Path, data: bytes) -> None:
     tmp = path.parent / f".{path.name}.{os.getpid()}.{short_id(time.time_ns(), 6)}.tmp"
-    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
-
-
-def _read_json(path: Path, fallback: dict) -> dict:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(data, dict):
-            return data
-    except (OSError, ValueError):
-        pass
-    return json.loads(json.dumps(fallback))
+        with open(tmp, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        _patiently(lambda: os.replace(tmp, path))
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _parse(path: Path) -> dict:
+    """The JSON object in `path`. FileNotFoundError when there is none, OSError or ValueError when it cannot be read."""
+    data = json.loads(_patiently(lambda: path.read_text(encoding="utf-8")))
+    if not isinstance(data, dict):
+        raise ValueError("not a JSON object")
+    return data
+
+
+def _spare(path: Path) -> Path:
+    return path.with_name(path.name + ".bak")
+
+
+def _log(message: str) -> None:
+    print(f"[toha-brain] {message}", file=sys.stderr)
 
 
 class GroupBrainStore:
@@ -55,45 +86,75 @@ class GroupBrainStore:
         self.config_path = self.dir / "config.json"
         self.state_path = self.dir / "state.json"
         self._lock = threading.RLock()
-        self.config = self.reload_config()
-        self.state = self.reload_state()
+        self._good: set[Path] = set()       # files whose content on disk is known to be whole
+        self.config: Optional[dict] = None
+        self.state: Optional[dict] = None
+        self.reload_config()
+        self.reload_state()
+
+    def _load(self, path: Path, current: Optional[dict], fallback: dict) -> dict:
+        """What `path` holds. A damaged or locked file gives what this process already knows, else the copy saved just
+        before it. A file that is not there gives the defaults."""
+        try:
+            data = _parse(path)
+            self._good.add(path)
+        except FileNotFoundError:
+            data = {}
+        except (OSError, ValueError) as exc:
+            self._good.discard(path)
+            _log(f"{path.name} cannot be read ({type(exc).__name__}), using the last good copy")
+            if current is not None:
+                return current
+            try:
+                data = _parse(_spare(path))
+            except (OSError, ValueError):
+                raise StoreUnreadable(f"{path} is damaged or locked and has no usable copy") from exc
+        return {**copy.deepcopy(fallback), **data}
+
+    def _save(self, path: Path, payload: dict) -> None:
+        if path in self._good:
+            try:
+                _write_file(_spare(path), path.read_bytes())
+            except OSError as exc:
+                _log(f"no spare copy of {path.name}: {exc}")
+        _write_file(path, json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8"))
+        self._good.add(path)
 
     def reload_config(self) -> dict:
         with self._lock:
-            raw = _read_json(self.config_path, DEFAULT_CONFIG)
-            merged = dict(DEFAULT_CONFIG)
-            merged.update(raw)
-            if not isinstance(merged.get("groups"), dict):
-                merged["groups"] = {}
-            self.config = merged
+            self.config = self._load(self.config_path, self.config, DEFAULT_CONFIG)
+            if not isinstance(self.config.get("groups"), dict):
+                self.config["groups"] = {}
             return self.config
 
     def save_config(self) -> None:
         with self._lock:
-            _atomic_write_json(self.config_path, self.config)
+            self._save(self.config_path, self.config)
 
     def reload_state(self) -> dict:
         with self._lock:
-            raw = _read_json(self.state_path, DEFAULT_STATE)
-            merged = dict(DEFAULT_STATE)
-            merged.update(raw)
-            if not isinstance(merged.get("groups"), dict):
-                merged["groups"] = {}
-            if not isinstance(merged.get("notes"), dict):
-                merged["notes"] = {}
-            self.state = merged
+            self.state = self._load(self.state_path, self.state, DEFAULT_STATE)
+            for key in ("groups", "notes"):
+                if not isinstance(self.state.get(key), dict):
+                    self.state[key] = {}
             return self.state
 
     def saved_state(self) -> dict:
         """The state as last written to disk, for readers (page, search). The worker keeps changing `self.state`
         while it runs: replacing it from another thread loses the messages waiting to be distilled."""
-        raw = _read_json(self.state_path, DEFAULT_STATE)
+        raw: dict = {}
+        for path in (self.state_path, _spare(self.state_path)):
+            try:
+                raw = _parse(path)
+                break
+            except (OSError, ValueError):
+                continue
         return {"groups": raw["groups"] if isinstance(raw.get("groups"), dict) else {},
                 "heartbeat": raw.get("heartbeat") or 0.0}
 
     def save_state(self) -> None:
         with self._lock:
-            _atomic_write_json(self.state_path, self.state)
+            self._save(self.state_path, self.state)
 
     def beat(self) -> None:
         with self._lock:

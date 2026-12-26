@@ -11,7 +11,7 @@ from typing import Callable, Optional
 import localefmt
 from tb_distill import SYSTEM_PROMPT, build_prompt, parse_result, service_problem
 from tb_store import GroupBrainStore
-from tb_text import hide_follow_up, looks_like_secret, redact, short_id
+from tb_text import hide_alone, hide_follow_up, looks_like_secret, redact, short_id
 from tb_vault import LABELS, GroupBrainVault, raw_block_id, vault_lang
 
 FETCH_LIMIT = 100
@@ -119,6 +119,7 @@ class GroupBrainEngine:
         ai_paused: Optional[Callable[[], str]] = None,
         is_group: Optional[Callable[[str, str, str], Optional[bool]]] = None,
         forget_fn: Optional[Callable[[str, str, str, list[str]], None]] = None,
+        fetch_edited: Optional[Callable[[str, str, str, float], list[dict]]] = None,
         clock: Optional[Callable[[], float]] = None,
     ):
         self.store = store
@@ -131,6 +132,7 @@ class GroupBrainEngine:
         self.ai_paused = ai_paused
         self.is_group = is_group        # whether a chat is a group: None when the inbox does not know it, raises when unreadable
         self.forget_fn = forget_fn      # empties recalled messages in the inbox
+        self.fetch_edited = fetch_edited    # messages edited in the chat after a moment, the oldest edit first
         self.clock = clock or time.time
         self._busy = threading.Lock()
 
@@ -259,9 +261,43 @@ class GroupBrainEngine:
             if len(rows) < FETCH_LIMIT:
                 return added
 
+    def _apply_edits(self, cfg_entry: dict, g: dict, vault: GroupBrainVault) -> None:
+        """A message edited after it was archived: its line gets the new text, what the AI made from the old text goes,
+        and the message waits for the AI again."""
+        if not self.fetch_edited:
+            return
+        rows = self.fetch_edited(cfg_entry["channel"], cfg_entry["account_id"], cfg_entry["chat_id"], float(g.get("edits_seen") or 0))
+        for row in rows:
+            msg = normalize_inbox_row(row, vault.lang)
+            bid = raw_block_id(msg["id"]) if msg else ""
+            if msg and not msg["revoked"] and bid not in (g.get("recalled") or []):
+                if bid in (g.get("hidden_ids") or []):
+                    msg["text"] = hide_alone(msg["text"])       # a code sent wrong and corrected is still a code
+                self._apply_edit(g, vault, msg, bid)
+            g["edits_seen"] = max(float(g.get("edits_seen") or 0), float(_row_metadata(row).get("edited_at") or 0))
+        if rows:
+            self.store.save_state()
+
+    def _apply_edit(self, g: dict, vault: GroupBrainVault, msg: dict, bid: str) -> None:
+        waiting = g.get("pending_batch")
+        if waiting:     # an app that stopped half way may have written part of it already
+            g.setdefault("batches", {})[f"b-{short_id(waiting['id'])}"] = [raw_block_id(m["id"]) for m in waiting["messages"]]
+        if not vault.rewrite(self.store.state, g, msg):
+            return
+        if waiting:
+            self._strip_batch(waiting, {bid}, vault)
+        lists = [g.setdefault("pending_messages", []), *(f["messages"] for f in g.get("failed_batches") or [])]
+        for messages in lists:
+            for m in messages:
+                if raw_block_id(m["id"]) == bid:
+                    m.update(text=msg["text"], edited=True)
+                    return
+        g["pending_messages"].append({**msg, "quote": ""})
+
     def _archive(self, cfg_entry: dict, g: dict, vault: GroupBrainVault, brain_root: Path) -> int:
         vault.touched.clear()
         archived = self._archive_new(cfg_entry, g, vault)
+        self._apply_edits(cfg_entry, g, vault)
         if vault.touched:
             vault.write_home(self.store.state, self._is_tracked, self.clock())
             self._commit_vault(brain_root, vault, f"toha-brain: archive {archived} messages for {g['note']}")

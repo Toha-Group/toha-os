@@ -740,6 +740,8 @@ class TelegramBot(HangLuot):
             # id NGƯỜI gửi (khác chat_id trong nhóm). Hộp thư hội thoại dùng nó làm khoá khách.
             "user_id": str(frm.get("id") or ""),
             "message_id": msg.get("message_id"),
+            # When this copy arrived, not Telegram's `edit_date` (whole seconds: two quick edits would look like one).
+            "edited_at": time.time() if msg.get("edit_date") else None,
             "bot_username": self.bot_username,
             "mentioned": self._co_nhac_ten(msg),
             "reply_to_bot": self._la_reply_bot(msg),

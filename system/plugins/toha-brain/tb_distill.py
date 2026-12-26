@@ -29,7 +29,7 @@ def build_prompt(group: dict, messages: list[dict], tz_name: str, output_lang: s
     """Build the user prompt payload for distilling one batch of group messages."""
     lang_label = "English" if output_lang == "en" else "Vietnamese"
     open_tasks = [
-        {"id": t.get("id", ""), "text": t.get("text", ""), "owner": t.get("owner", "")}
+        {"id": t.get("id", ""), "text": redact(t.get("text")), "owner": redact(t.get("owner"))}
         for t in (group.get("tasks") or [])
         if not t.get("done")
     ][-40:]
@@ -45,10 +45,10 @@ def build_prompt(group: dict, messages: list[dict], tz_name: str, output_lang: s
         if msg.get("quote"):
             entry["reply_to"] = redact(msg["quote"])[:200]
         rows.append(json.dumps(entry, ensure_ascii=False))
-    topics = (group.get("topics") or [])[-60:]
+    topics = [redact(topic) for topic in (group.get("topics") or [])[-60:]]
     return "\n".join([
         f"Output language: {lang_label}",
-        f"Group: {json.dumps(group.get('name') or group.get('note') or '', ensure_ascii=False)}",
+        f"Group: {json.dumps(redact(group.get('name') or group.get('note')), ensure_ascii=False)}",
         f"Open tasks: {json.dumps(open_tasks, ensure_ascii=False)}",
         f"Existing topics (reuse exact name when matching): {json.dumps(topics, ensure_ascii=False)}",
         "Messages, one JSON object per line:",
@@ -73,11 +73,11 @@ def _clean_refs(value: object, message_count: int) -> list[int]:
     seen = set()
     out = []
     for item in raw:
+        if isinstance(item, bool) or (isinstance(item, float) and item != int(item)):
+            continue
         try:
             num = int(item)
         except (TypeError, ValueError):
-            continue
-        if isinstance(item, bool):
             continue
         if 1 <= num <= message_count and num not in seen:
             seen.add(num)
@@ -119,12 +119,14 @@ def _check_form(data: dict) -> None:
         if key in _SUMMARY_KEYS:
             if value is not None and not isinstance(value, str):
                 raise ValueError(f"Model JSON field {key} must be a string")
-        elif value is not None and (not isinstance(value, list) or any(not isinstance(row, dict) for row in value)):
+        elif not isinstance(value, list) or any(not isinstance(row, dict) for row in value):
             raise ValueError(f"Model JSON field {key} must be a list of objects")
 
 
 def parse_result(text: str, message_count: int, open_task_ids: Iterable[str]) -> dict:
-    """Parse and validate model JSON, dropping every item lacking a valid source message reference."""
+    """Parse and validate model JSON, leaving out every item without its text or without a message that proves it. How many
+    were left out is in "dropped". Raises ValueError when nothing the model wrote can be used: that is a bad answer, not
+    a quiet chat."""
     raw = str(text or "")
     start = raw.find("{")
     end = raw.rfind("}")
@@ -139,16 +141,21 @@ def parse_result(text: str, message_count: int, open_task_ids: Iterable[str]) ->
     _check_form(data)
 
     summary = _clean_str(data.get("summary") or data.get("tom_tat"), 2000)
-    def _extract(keys: tuple[str, ...], mapper):
+    dropped = 0
+
+    def _extract(keys: tuple[str, ...], mapper, needed: tuple[str, ...] = ("text",)):
+        nonlocal dropped
         items = []
         for k in keys:
             if k in data:
                 for row in _clean_list(data.get(k)):
                     refs = _clean_refs(row.get("source") if "source" in row else row.get("nguon"), message_count)
                     mapped = mapper(row)
-                    if refs and mapped.get("text"):
+                    if refs and all(mapped.get(field) for field in needed):
                         mapped["refs"] = refs
                         items.append(mapped)
+                    else:
+                        dropped += 1
                 break
         return items
 
@@ -174,16 +181,14 @@ def parse_result(text: str, message_count: int, open_task_ids: Iterable[str]) ->
             "text": _clean_str(r.get("text") or r.get("noi_dung"), 1200),
         },
     )
-    customers = [
-        c for c in _extract(
-            ("customers", "khach_hang"),
-            lambda r: {
-                "name": _clean_str(r.get("name") or r.get("ten"), 80),
-                "text": _clean_str(r.get("text") or r.get("thong_tin"), 800),
-            },
-        )
-        if c["name"]
-    ]
+    customers = _extract(
+        ("customers", "khach_hang"),
+        lambda r: {
+            "name": _clean_str(r.get("name") or r.get("ten"), 80),
+            "text": _clean_str(r.get("text") or r.get("thong_tin"), 800),
+        },
+        needed=("name", "text"),
+    )
     questions = _extract(
         ("questions", "cau_hoi"),
         lambda r: {"text": _clean_str(r.get("text") or r.get("noi_dung"), 600)},
@@ -197,10 +202,15 @@ def parse_result(text: str, message_count: int, open_task_ids: Iterable[str]) ->
             for row in _clean_list(data.get(k)):
                 refs = _clean_refs(row.get("source") if "source" in row else row.get("nguon"), message_count)
                 tid = str(row.get("id") or row.get("ma") or "").strip()
-                if refs and tid in open_set and tid not in seen_done:
+                if not refs or tid not in open_set:     # an id that was not in the prompt is made up
+                    dropped += 1
+                elif tid not in seen_done:
                     seen_done.add(tid)
                     done_tasks.append(tid)
             break
+
+    if dropped and not any((decisions, tasks, knowledge, customers, questions, done_tasks)):
+        raise ValueError(f"none of the {dropped} items has both its text and a valid source message")
 
     if not summary:
         # Stickers and greetings: the model rightly found nothing. Only a reply with facts needs a heading.
@@ -215,4 +225,5 @@ def parse_result(text: str, message_count: int, open_task_ids: Iterable[str]) ->
         "customers": customers,
         "questions": questions,
         "done_tasks": done_tasks,
+        "dropped": dropped,
     }

@@ -2874,6 +2874,12 @@ def _kenh_kho(cfg: dict, meta: dict = None) -> str:
     return _tai_khoan_cua(cfg, meta or {})[1]
 
 
+def inbox_address(cfg: dict, meta: dict) -> tuple:
+    """(account id, channel) under which the inbox files the chat of this turn, as strings."""
+    aid, kenh = _tai_khoan_cua(cfg or {}, meta or {})
+    return str(aid or ""), str(kenh or "")
+
+
 def _bot_event(cfg: dict, meta: dict, **fields) -> dict:
     meta = meta or {}
     aid, kenh = _tai_khoan_cua(cfg, meta)

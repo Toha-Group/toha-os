@@ -131,6 +131,26 @@ check("a repository that does not exist: not done, and the hint says why",
       failed_backup["done"] is False and "không thấy repo" in failed_backup["hint"], failed_backup)
 check("the address changed after the last good backup: not done", backup_item(repo_url="https://github.com/example/other",
                                                                           last_report=OK_REPORT)["done"] is False)
+# Which place the last report speaks of (Codex on 1.0.2, M2): only the repository and branch chosen now count.
+other = "https://github.com/example/other"
+hints = {}
+for name, more, done in (
+        ("a report that does not say where it went", {"last_report": {"ok": True}}, False),
+        ("...also after another repository was chosen", {"repo_url": other, "last_report": {"ok": True}}, False),
+        ("another repository", {"repo_url": other, "last_report": {**OK_REPORT, "branch": "main"}}, False),
+        ("another branch of the same repository", {"branch": "khac", "last_report": {**OK_REPORT, "branch": "main"}}, False),
+        ("a report by 1.0.2 has no branch, and the branch chosen now is not the usual one", {"branch": "khac", "last_report": OK_REPORT}, False),
+        ("the same repository and branch", {"branch": "khac", "last_report": {**OK_REPORT, "branch": "khac"}}, True),
+        ("a failure at the old place", {"repo_url": other, "last_report": {"ok": False, "repo_url": linked["repo_url"], "error": "LOI-CU"}}, False),
+        ("nothing sent yet", {}, False)):
+    item = backup_item(**more)
+    hints[name] = item["hint"]
+    check(f"backup, {name}: {'done' if done else 'not done'}", item["done"] is done, item)
+check("...each case says what to do next", hints["another repository"] == hints["another branch of the same repository"]
+      and "đổi nơi sao lưu" in hints["another repository"] and "Chưa xác minh" in hints["a report that does not say where it went"]
+      and "chưa sao lưu lần nào" in hints["nothing sent yet"] and "LOI-CU" not in hints["a failure at the old place"], hints)
+check("...and an error never shows the sign-in inside an address", "KHOA-GIA" not in backup_item(last_report={
+    "ok": False, "repo_url": linked["repo_url"], "error": "fatal: https://x:KHOA-GIA@github.com/a/b not found"})["hint"])
 linked["last_report"] = OK_REPORT
 check("backup linked but switched off: not done", steps({**FRESH, "backup": {**linked, "enabled": False}})["backup"] is False)
 

@@ -27,6 +27,8 @@ def scope_for(caller: dict | None, state: dict) -> dict:
 
     - Inside a group chat: ONLY that group's own notes (even if the owner asks, because everyone in
       the group reads the answer).
+      The same chat id under two accounts is two archives: the account the message came in on decides, and without
+      one an id that fits several is refused rather than guessed.
     - Outside a group chat: only the owner may search across all groups; strangers are denied.
     """
     info = caller or {}
@@ -34,12 +36,14 @@ def scope_for(caller: dict | None, state: dict) -> dict:
     channel = str(info.get("channel") or "").strip().lower()
     chat_id = _norm_chat_id(info.get("chat_id"))
     if is_group or (chat_id and channel in ("telegram", "zalo", "zalo_personal") and info.get("chat_type") == "group"):
-        for g in (state.get("groups") or {}).values():
-            g_chan = str(g.get("channel") or "").lower()
-            if g_chan == channel and _norm_chat_id(g.get("group_id")) == chat_id:
-                if g.get("note"):
-                    return {"kind": "group", "group": g}
-                return {"kind": "deny", "reason": "This group is not archived in Group Brain yet."}
+        account = str(info.get("account_id") or "").strip()
+        found = [g for g in (state.get("groups") or {}).values()
+                 if str(g.get("channel") or "").lower() == channel and _norm_chat_id(g.get("group_id")) == chat_id
+                 and (not account or str(g.get("account_id") or "").strip() == account)]
+        if len(found) == 1 and found[0].get("note"):
+            return {"kind": "group", "group": found[0]}
+        if len(found) > 1:
+            return {"kind": "deny", "reason": "Several accounts archive a group with this id, and this turn does not say which one."}
         return {"kind": "deny", "reason": "This group is not archived in Group Brain yet."}
     if info.get("is_owner") is True:
         return {"kind": "all"}

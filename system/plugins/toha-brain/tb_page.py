@@ -37,6 +37,12 @@ def _strings() -> dict:
         "waiting": t("{n} tin chờ chưng cất", "{n} waiting to be distilled"),
         "failed_batch": t("{n} tin AI trả lời hỏng, vẫn được giữ. Bấm Chưng cất ngay để thử lại. Lý do: {e}",
                           "{n} messages the AI answered badly, all kept. Press Distill now to try again. Reason: {e}"),
+        "old_secrets": t("Đã che mật khẩu hoặc mã trong {n} dòng ghi chú cũ. Chúng có thể đã được gửi cho AI hoặc sao lưu từ "
+                         "trước: mật khẩu nào còn dùng thì nên đổi.",
+                         "Passwords or codes were hidden in {n} older note lines. They may already have been sent to the AI or "
+                         "backed up before: change any password still in use."),
+        "secrets_left": t("Còn {n} chỗ cần bạn tự xem: chữ bạn viết, hoặc tin không rõ có phải mật khẩu không.",
+                          "{n} places need your own look: lines you wrote, or messages that may hold a password."),
         "last": t("Chưng cất lúc {t}", "Distilled at {t}"),
         "retry": t("Thử lại lúc {t}", "Next try at {t}"),
         "zalo_confirm": t("Zalo cá nhân dùng đường kết nối không chính thức, tài khoản có thể bị hạn chế, nên dùng số phụ.\n\n"
@@ -169,6 +175,8 @@ function groupRow(g, data) {
   status.append(el("div", T.messages.replace("{n}", g.message_count)));
   if (g.pending) status.append(el("div", T.waiting.replace("{n}", g.pending), "muted"));
   if (g.failed) status.append(el("div", T.failed_batch.replace("{n}", g.failed).replace("{e}", () => g.failed_error), "bad"));
+  if (g.secrets_hidden) status.append(el("div", T.old_secrets.replace("{n}", g.secrets_hidden), "muted"));
+  if (g.secrets_left) status.append(el("div", T.secrets_left.replace("{n}", g.secrets_left), "bad"));
   if (g.last_distilled_at) status.append(el("div", T.last.replace("{t}", time(g.last_distilled_at)), "muted"));
   if (g.retry_at * 1000 > Date.now()) status.append(el("div", T.retry.replace("{t}", time(g.retry_at)), "muted"));
   const box = el("input");

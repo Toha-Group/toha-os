@@ -296,6 +296,56 @@ class GroupBrainVault:
             return True
         return False
 
+    def hide_values(self, group: dict, fixes: dict[str, dict]) -> tuple[int, int]:
+        """Take secrets out of what was written before the hiding rules knew them. `fixes`: archive id -> {"values": the
+        texts to hide in that message, "quote": hide what it quotes}. Only the value goes, the rest of a line stays.
+        Returns (lines changed, lines the owner wrote that still hold such a value: those are left alone)."""
+        mark = md_inline("[redacted]")
+
+        def swap(text: str, values: set[str]) -> str:
+            for value in sorted(values, key=len, reverse=True):
+                text = re.sub(rf"(?<!\w){re.escape(md_inline(value))}(?!\w)", lambda _m: mark, text)
+            return text
+
+        long = {v for fix in fixes.values() for v in fix["values"] if len(v) >= 6}
+        changed = left = 0
+        raw_line = self._raw_line()
+        for rel in self._raw_files(group):
+            lines = (self.read_text(rel) or "").split("\n")
+            for i, line in enumerate(lines):
+                m = raw_line.match(line)
+                fix = fixes.get(m["id"]) if m else None
+                if not fix:
+                    continue
+                quote = f" _({self.L['reply_label']}: {mark})_" if m["quote"] and fix["quote"] else m["quote"] or ""
+                lines[i] = f"{m['head']}{quote} {swap(m['body'], set(fix['values']))} ^{m['id']}"
+                changed += lines[i] != line.rstrip()
+            self._put_lines(rel, lines)
+
+        source = re.compile(rf"\[\[{re.escape(self.dirs['raw'] + '/' + group['note'])}/[^\]#]*#\^(m-[0-9a-f]+)\|")
+        ours = re.compile(r" \^[vqkchb]-[0-9a-f]+[ \t]*$")
+        page = self.group_file(group)
+        link = wiki_link(page, group["note"])
+        for rel in [*self._md_files("tasks", "decisions", "knowledge", "customers", "daily"), page]:
+            lines = (self.read_text(rel) or "").split("\n")
+            below = False
+            for i, line in enumerate(lines):
+                below = below or line.strip() == NEWEST_MARKER.strip()
+                made_here = below if rel == page else bool(ours.search(line)) and link in line
+                if not made_here:
+                    left += swap(line, long) != line
+                    continue
+                near = {v for bid in source.findall(line) for v in (fixes.get(bid) or {"values": ()})["values"]}
+                lines[i] = swap(line, long | near)
+                changed += lines[i] != line
+            self._put_lines(rel, lines)
+        return changed, left
+
+    def _put_lines(self, rel: str, lines: list[str]) -> None:
+        text = "\n".join(lines)
+        if text != (self.read_text(rel) or ""):
+            self.write_text(rel, text)
+
     def take_back(self, state: dict, group: dict, gone: set[str]) -> tuple[set[str], list[str]]:
         """Remove messages recalled in the chat (`gone`: archive ids) and everything the AI made from them.
 

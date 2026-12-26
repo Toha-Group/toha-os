@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
@@ -76,7 +77,8 @@ def _caller() -> dict:
     turn = turn_context.current() or {}
     return {
         "is_group": turn.get("chat_type") == "group",
-        "channel": turn.get("kenh") or "",
+        "channel": turn.get("inbox_channel") or turn.get("kenh") or "",
+        "account_id": turn.get("inbox_account") or "",
         "chat_id": turn.get("chat_id") or "",
         "is_owner": turn.get("la_chu") is True,
     }
@@ -97,7 +99,9 @@ def _search_tool(args, ctx) -> str:
         return json.dumps({"error": scope["reason"]}, ensure_ascii=False)
     configs = store.config.get("groups") or {}
     if scope["kind"] == "group":
-        configs = {k: v for k, v in configs.items() if k == scope["group"]["key"]}
+        configs = {k: v for k, v in configs.items() if k == scope["group"]["key"] and v.get("enabled")}
+        if not configs:
+            return json.dumps({"error": "Group Brain is switched off for this group."}, ensure_ascii=False)
     roots = {str(r): r for r in (tb_runtime.brain_root(c.get("brain") or "") for c in configs.values()) if r}
     results = []
     for root in roots.values():
@@ -122,7 +126,9 @@ def _http_status(request, ctx):
     rows = []
     for key, item in merged.items():
         cfg, st = configs.get(key) or {}, states.get(key) or {}
-        failed = st.get("failed_batches") or []
+        failed, old_secrets = st.get("failed_batches") or [], st.get("old_secrets") or {}
+        if time.time() - float(old_secrets.get("at") or 0) > 14 * 86400:      # said for two weeks, then it is old news
+            old_secrets = {}
         rows.append({
             **item,
             "channel_label": conversations.channel_label(item["channel"]),
@@ -132,6 +138,8 @@ def _http_status(request, ctx):
             "pending": len(st.get("pending_messages") or []),
             "failed": sum(len(f["messages"]) for f in failed),
             "failed_error": failed[-1]["error"] if failed else "",
+            "secrets_hidden": int(old_secrets.get("hidden") or 0),
+            "secrets_left": int(old_secrets.get("left") or 0) + int(old_secrets.get("doubtful") or 0),
             "last_distilled_at": float(st.get("last_distilled_at") or 0.0),
             "last_error": str(st.get("last_error") or ""),
             "retry_at": float(st.get("retry_at") or 0.0),

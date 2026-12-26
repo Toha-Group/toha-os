@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Optional
@@ -76,31 +77,48 @@ def _backup_linked(settings: dict) -> bool:
     return bool(backup.get("enabled")) and backup_github.ready(backup)
 
 
-def _backup_report(settings: dict) -> dict:
-    """The last sync with the repository chosen now, {} when it has not run. Read from the settings: drawing the page
-    never calls GitHub."""
+def _backup_report(settings: dict) -> tuple[str, dict]:
+    """(state, report) of the last sync: "none" when nothing ran, "unknown" when the report does not say where it went
+    (written by 1.0.2 or older), "elsewhere" when it went to another repository or branch than the one chosen now, else
+    "ok" or "failed". Read from the settings: drawing the page never calls GitHub."""
     backup = settings.get("backup") or {}
     report = backup.get("last_report") or {}
-    same = report.get("repo_url", backup.get("repo_url")) == backup.get("repo_url")     # 1.0.1 did not note the address
-    return report if same else {}
+    if not report:
+        return "none", {}
+    if report.get("repo_url") and report["repo_url"] != backup.get("repo_url"):
+        return "elsewhere", report
+    branch = backup.get("branch") or "main"
+    if not report.get("repo_url") or (not report.get("branch") and branch != "main"):
+        return "unknown", report        # 1.0.2 wrote no branch, and "main" is where it goes unless told otherwise
+    if (report.get("branch") or "main") != branch:
+        return "elsewhere", report
+    return ("ok" if report.get("ok") is True else "failed"), report
 
 
 def _backup_ready(settings: dict) -> bool:
-    """Done means the notes really reached GitHub, not that an address was typed in."""
-    return _backup_linked(settings) and _backup_report(settings).get("ok") is True
+    """Done means the notes really reached the repository and branch chosen now, not that an address was typed in."""
+    return _backup_linked(settings) and _backup_report(settings)[0] == "ok"
 
 
 def _backup_hint(settings: dict) -> str:
     """What is missing once a repository is chosen, "" before that."""
     if not _check(_backup_linked, settings):
         return ""
-    error = str(_backup_report(settings).get("error") or "")
-    if error:
-        return localefmt.chu(f"Lần sao lưu gần nhất bị lỗi: {error}. Xem lại ở trang Tự học.",
-                             f"The last backup failed: {error}. Check it on the Self-learning page.")
-    return localefmt.chu("Đã chọn repo nhưng chưa sao lưu lần nào. Chờ lần chạy đầu, hoặc bấm đồng bộ ở trang Tự học.",
-                         "A repository is chosen but nothing has been backed up yet. Wait for the first run, or press sync "
-                         "on the Self-learning page.")
+    state, report = _backup_report(settings)
+    t = localefmt.chu
+    if state == "failed":
+        error = re.sub(r"//[^/@\s]+@", "//", str(report.get("error") or "?"))      # never the sign-in inside an address
+        return t(f"Lần sao lưu gần nhất bị lỗi: {error}. Xem lại ở trang Tự học.",
+                 f"The last backup failed: {error}. Check it on the Self-learning page.")
+    if state == "elsewhere":
+        return t("Bạn đã đổi nơi sao lưu. Hãy bấm đồng bộ ở trang Tự học để sao lưu lần đầu vào nơi mới.",
+                 "You changed where the backup goes. Press sync on the Self-learning page to back up to the new place.")
+    if state == "unknown":
+        return t("Chưa xác minh được bản sao lưu cũ nằm ở đâu. Chờ lần sao lưu kế tiếp, hoặc bấm đồng bộ ở trang Tự học.",
+                 "It is not known where the old backup went. Wait for the next backup, or press sync on the Self-learning page.")
+    return t("Đã chọn repo nhưng chưa sao lưu lần nào. Chờ lần chạy đầu, hoặc bấm đồng bộ ở trang Tự học.",
+             "A repository is chosen but nothing has been backed up yet. Wait for the first run, or press sync "
+             "on the Self-learning page.")
 
 
 def _check(probe, settings: dict) -> bool:

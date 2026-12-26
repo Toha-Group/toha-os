@@ -71,10 +71,31 @@ const CAM = [
 CAM.forEach(([ten, e]) => check("CANARY: KHÔNG cướp " + ten, EC.matchCmd(ev(e)) === null));
 
 // ---- 4. Nhãn phím tắt hiện trong menu và title nút ----
-check("nhãn phím tắt của checkbox", EC.keyLabel(EC.CMDS.find(c => c.id === "task")) === "Ctrl+Shift+9");
-check("nhãn phím tắt của tiêu đề 1", EC.keyLabel(EC.CMDS.find(c => c.id === "h1")) === "Ctrl+Alt+1");
+// The module reads the platform once, when it loads. Node has its own `navigator` that names the machine the test runs
+// on, so each platform is loaded on purpose: before, this section was red on every Mac.
+function onPlatform(platform) {
+  const file = require.resolve("../../dashboard/editor-cmds.js");
+  const own = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", { value: { platform: platform, userAgent: "" }, configurable: true });
+  delete require.cache[file];
+  try { return require(file); }
+  finally {
+    if (own) Object.defineProperty(globalThis, "navigator", own); else delete globalThis.navigator;
+    delete require.cache[file];
+  }
+}
+[["Win32", "Ctrl+Shift+9", "Ctrl+Alt+1", { ctrlKey: 1 }], ["Linux x86_64", "Ctrl+Shift+9", "Ctrl+Alt+1", { ctrlKey: 1 }],
+ ["MacIntel", "Cmd+Shift+9", "Cmd+Opt+1", { metaKey: 1 }], ["iPhone", "Cmd+Shift+9", "Cmd+Opt+1", { metaKey: 1 }]]
+  .forEach(([platform, task, h1, held]) => {
+    const P = onPlatform(platform), cmd = (i) => P.CMDS.find(c => c.id === i);
+    check(platform + ": nhãn phím tắt của checkbox", P.keyLabel(cmd("task")) === task);
+    check(platform + ": nhãn phím tắt của tiêu đề 1", P.keyLabel(cmd("h1")) === h1);
+    check(platform + ": title nút kèm phím tắt", P.btnTitle(cmd("task")) === "Checkbox (" + task + ")");
+    check(platform + ": phím ghi trên nhãn bấm được thật",
+          id(P.matchCmd(ev(Object.assign({ shiftKey: 1, code: "Digit9" }, held)))) === "task" &&
+          id(P.matchCmd(ev(Object.assign({ altKey: 1, code: "Digit1" }, held)))) === "h1");
+  });
 check("lệnh không phím tắt -> nhãn rỗng", EC.keyLabel(EC.CMDS.find(c => c.id === "hr")) === "");
-check("title nút kèm phím tắt", EC.btnTitle(EC.CMDS.find(c => c.id === "task")) === "Checkbox (Ctrl+Shift+9)");
 check("title nút không phím tắt thì trơn", EC.btnTitle(EC.CMDS.find(c => c.id === "hr")) === "Kẻ ngang");
 
 // ---- 5. Menu "/" bỏ bớt đậm/nghiêng ----

@@ -302,53 +302,168 @@ def _hidden_value(text: str, kind: str, bare: bool) -> str:
     return text[:found.start(1)] + "[redacted]" + text[found.end(1):]
 
 
-def _label(text: str):
-    """The name of a secret in a message that gives no value, None when there is none. "mk" and "pass" count only when
-    nothing but which one, a question or a courtesy follows: "cho em xin pass wifi nhé", not "mk cần báo giá"."""
+# ---- the value inside a sentence ("Dùng mã 731942 để đăng nhập"), read only after a secret was named ----
+_DIGITS_RE = re.compile(r"(?<![\w@#+])(?<!\d[.,/:-])\d+(?:[ -]\d+)*(?![\w@%]|[.,/:-]\d)")
+_DATE_LIKE_RE = re.compile(r"^(?:\d{4}-\d\d?-\d\d?|\d\d?-\d\d?(?:-\d{4})?)$")
+# What a number belongs to in a trading group, without accents. The first list may stand a word or two before it.
+_GOODS = (r"(?:don|hoa\s*don|hang|sp|san\s*pham|van\s*don|kho|lo|gia|so\s*luong|sl|sdt|so\s*dien\s*thoai|hotline|stk|so\s*tai\s*khoan|"
+          r"tong|kh|khach|so\s*thue|order|invoice|price|qty|total|phone|sku)")
+_GOODS_BEFORE_RE = re.compile(rf"(?<!\w){_GOODS}(?:\W+\w+){{0,2}}\W*$")
+_MONEY_BEFORE_RE = re.compile(r"(?<!\w)(?:chuyen|ck|tra|thu|no|coc|tien|nam|thang|ngay|luc|phong|so\s*nha)\W*$")
+_NAMED_HERE_RE = re.compile(rf"(?<!\w)(?:ma|code|otp|pin|mat\s*khau|password|pass|mk)(?!\w)(?!(?:\W+\w+)?\W+{_GOODS}(?!\w))")
+_UNIT_AFTER_RE = re.compile(
+    r"^\s*(?:đồng|dong|vnđ|vnd|usd|triệu|trieu|nghìn|ngàn|cái|cai|chiếc|chiec|sản\s*phẩm|san\s*pham|thùng|thung|hộp|kg|cuốn|chai|lít|"
+    r"bộ|mét|người|khách|(?:ngày|ngay)(?!\s+(?:mai|hôm|hom|nay|kia))|đ(?=\W*$))(?!\w)", re.IGNORECASE)
+_PLAIN_AFTER_IS_RE = re.compile(r"(?:(?<!\w)(?:là|la|is)\s|:)\s*([A-Za-z]{6,})\W*$", re.IGNORECASE)
+_LONG_MESSAGE = 200
+
+
+def _codes_inside(text: str, least: int) -> list[tuple[int, int]]:
+    """Where a one-time code or a password of digits stands in `text`. Order numbers, prices and dates are left out."""
+    spans = []
+    for m in _DIGITS_RE.finditer(text):
+        lead = text[max(0, m.start() - _LONG_MESSAGE):m.start()]
+        if "://" in lead.split(" ")[-1]:
+            continue
+        clause = re.split(r"[,;.!?\n]", lead)[-1]
+        before = fold(clause)
+        prefix = re.search(r"([A-Za-z]{1,5})[-_]$", lead)
+        if prefix and prefix[1] != "G":         # "DH-552211" is an order, "G-552211" is what Google sends
+            continue
+        named = bool(_NAMED_HERE_RE.search(before))
+        if not named and (len(text) > _LONG_MESSAGE or _GOODS_BEFORE_RE.search(before) or _MONEY_BEFORE_RE.search(before)):
+            continue
+        if _UNIT_AFTER_RE.match(text[m.end():m.end() + 40]) or _DATE_LIKE_RE.match(m[0]):
+            continue
+        digits = re.sub(r"\D", "", m[0])
+        if _PHONE_RE.match(digits):
+            continue
+        if len(digits) <= 8:
+            spans += [m.span()] if len(digits) >= (least if digits == m[0] else 6) and (named or not _is_business(digits)) else []
+        else:                                   # "731942 5 phút": the code, then another number
+            spans += [(m.start() + part.start(), m.start() + part.end()) for part in re.finditer(r"\d+", m[0])
+                      if max(least, 6) <= len(part[0]) <= 8 and not _is_business(part[0])]
+    return spans
+
+
+def _hide_named(text: str, kind: str, bare: bool) -> str:
+    """`text` without the value of the secret that a message before named."""
+    clean = _hidden_value(text, kind, bare)
+    if clean != text:
+        return clean
+    spans = _codes_inside(text, 4 if kind == "code" else 6)
+    if kind == "word":
+        for m in re.finditer(r"\S+", text):
+            token = m[0].strip("\"'`,;:()[]{}<>").rstrip(".")
+            if len(token) >= 6 and "://" not in token and not re.search(r"\w@\w+\.\w", token) and _looks_like_password(token):
+                start = m.start() + m[0].index(token)
+                spans.append((start, start + len(token)))
+        plain = _PLAIN_AFTER_IS_RE.search(text)
+        if plain and _odd_word(plain[1]):
+            spans.append(plain.span(1))
+    end = len(text) + 1
+    for start, stop in sorted(set(spans), reverse=True):
+        if stop <= end:
+            text, end = text[:start] + "[redacted]" + text[stop:], start
+    return text
+
+
+def _labels(text: str) -> list[re.Match]:
+    """The names of secrets in a message that gives no value. "mk" and "pass" count only when nothing but which one, a
+    question or a courtesy follows: "cho em xin pass wifi nhé", not "mk cần báo giá"."""
+    found = []
     for m in _LABEL_RE.finditer(text):
         word = m.group("word") or ""
-        if not _is_weak(word):
-            return m
-        after = _words(text[m.end():])
-        before = _words(text[:m.start()])[-1:]
-        to_me = _is_mk(word) and before and before[0] in _ME_AFTER - {"gui", "dua", "lay"} and all(w in _PARTICLES for w in after)
-        if not to_me and all(w in _WHICH or w in _PARTICLES or w.isdigit() for w in after):
-            return m
-    return None
+        if _is_weak(word):
+            after = _words(text[m.end():])
+            before = _words(text[:m.start()])[-1:]
+            to_me = _is_mk(word) and before and before[0] in _ME_AFTER - {"gui", "dua", "lay"} and all(w in _PARTICLES for w in after)
+            if to_me or not all(w in _WHICH or w in _PARTICLES or w.isdigit() for w in after):
+                continue
+        found.append(m)
+    return found
+
+
+def names_secret(text: str) -> str:
+    """"code" or "word" when `text` says that the message before it was one ("mã OTP đó nhé"), else ""."""
+    labels = _labels(text)
+    if not labels or len(text) > 60 or "[redacted" in text or re.search(r"\d", text):
+        return ""
+    return "code" if labels[0].group("code") else "word"
+
+
+_POINTS_BACK_RE = re.compile(r"(?<!\w)(?:đó|đấy|này|nãy|trên|vừa|that|above)(?!\w)", re.IGNORECASE)
+
+
+def points_back(text: str) -> bool:
+    return bool(_POINTS_BACK_RE.search(text))
+
+
+_CORRECTION_RE = re.compile(r"(?<!\w)(?:nham|lai|moi|sai|dung|het\s*han|wrong|again|new|correct|sorry)(?!\w)")
+SENT_AGAIN_MAX = 2
+
+
+def _hide_sent_again(text: str, kind: str) -> str:
+    """`text` without a second value from somebody who just sent one: "nhầm, 731942", or a value and nothing else."""
+    if _CORRECTION_RE.search(fold(text)):
+        return _hide_named(text, kind, False)
+    clean = _hidden_value(text, kind, False)
+    values = hidden_values(text, clean)
+    return text if any(_is_business(v) or len(re.sub(r"\W", "", v)) < 6 for v in values) else clean
 
 
 def hide_follow_up(waiting: dict, who: str, text: str, ts: float) -> str:
-    """Hide the value of a secret that the message before only named. `waiting` lives in the group's saved state: per
-    sender, what was named and when, never a value. Somebody else's message counts only after a question ("cho em xin
-    mật khẩu"), so an order number from another person stays readable."""
-    for key in [k for k, w in waiting.items() if not 0 <= ts - float(w.get("ts") or 0) + 60 <= FOLLOW_SECONDS + 60 or w.get("left", 0) <= 0]:
+    """Hide the value of a secret that a message before only named. `waiting` lives in the group's saved state, never
+    with a value: per person and kind of secret ("<sender>|code"), when it was named. A question ("cho em xin mật khẩu")
+    also waits for an answer from somebody else ("*<sender>|word"). Finding one value ends that one only: two people may
+    be sending their codes at the same time. The same person may still send another one, a wrong code and then the right
+    one, so the wait goes on for them, more strictly (`_hide_sent_again`) and twice at most. An order number from a person nobody asked stays readable."""
+    for key in [k for k, w in waiting.items() if "|" not in k or ts - float(w.get("ts") or 0) > FOLLOW_SECONDS or w.get("left", 0) <= 0]:
         del waiting[key]
-    clean = text
-    for key in (who, "*"):
-        named = waiting.get(key)
-        if named and clean == text:
-            clean = _hidden_value(text, named["kind"], bool(named.get("bare")))
+    own = [f"{who}|code", f"{who}|word"]
+    asked = [k for k in waiting if k.startswith("*") and k[1:] not in own]
+    labels = _labels(text)
+    for key in [k for k in own if k in waiting] + asked:
+        named = waiting[key]
+        if ts - float(named["ts"]) < -60:       # written before the name was: not its value
+            continue
+        again = int(named.get("again") or 0)
+        clean = _hide_sent_again(text, named["kind"]) if again else _hide_named(text, named["kind"], bool(named.get("bare")))
+        if clean != text:
+            for k in (key, key[1:] if key in asked else "*" + key):
+                waiting.pop(k, None)
+            if again < SENT_AGAIN_MAX:
+                waiting[f"{who}|{named['kind']}"] = {"kind": named["kind"], "ts": ts, "left": FOLLOW_MESSAGES, "again": again + 1}
+            return clean
+        if key in own or not labels:            # a second question in between is no answer
             named["left"] -= 1
-            if clean != text:
-                waiting.clear()
-                return clean
-    label = _label(text)
-    if label and len(text) <= 60 and "[redacted" not in text:
-        named = {"kind": "code" if label.group("code") else "word", "ts": ts, "left": FOLLOW_MESSAGES,
-                 "bare": not re.search(r"\w", text[:label.start()] + text[label.end():])}
-        waiting[who] = named
-        if _ASKING_RE.search(text):
-            waiting["*"] = dict(named, bare=False)
-    return clean
+    if labels and len(text) <= 60 and "[redacted" not in text:
+        for label in labels:
+            kind = "code" if label.group("code") else "word"
+            named = {"kind": kind, "ts": ts, "left": FOLLOW_MESSAGES,
+                     "bare": not re.search(r"\w", text[:label.start()] + text[label.end():])}
+            waiting[f"{who}|{kind}"] = named
+            if _ASKING_RE.search(text):
+                waiting[f"*{who}|{kind}"] = dict(named, bare=False)
+    return text
 
 
-def hide_alone(text: str) -> str:
-    """The new words of an edited message whose old words were hidden."""
+def hide_alone(text: str, bare: bool = True) -> str:
+    """`text` as the value of a secret named elsewhere: the new words of an edited message whose old words were hidden."""
     for kind in ("code", "word"):
-        clean = _hidden_value(text, kind, True)
+        clean = _hide_named(text, kind, bare)
         if clean != text:
             return clean
     return text
+
+
+def hidden_values(before: str, after: str) -> list[str]:
+    """What `after` hides of `before`: the texts that stood where the "[redacted]" marks are now."""
+    parts = re.split(r"\[redacted(?:-key|-card)?\]", after)
+    if len(parts) < 2:
+        return []
+    found = re.fullmatch("(.+?)".join(re.escape(part) for part in parts), unicodedata.normalize("NFC", before), re.DOTALL)
+    return [v.strip() for v in found.groups() if v.strip() and not v.startswith("[redacted")] if found else []
 
 
 def looks_like_secret(text: str) -> bool:

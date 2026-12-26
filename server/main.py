@@ -11244,6 +11244,7 @@ def _do_backup(brain: str = "") -> dict:
         cfg["backup"]["last_status"] = "✗ " + (res.get("error") or "lỗi")[:150]
     cfg["backup"]["last_report"] = {
         "ts": time.time(), "ok": bool(res.get("ok")), "pushed": bool(res.get("pushed")), "repo_url": b["repo_url"],
+        "branch": b.get("branch") or "main",
         "applied": res.get("applied", 0), "deleted": res.get("deleted", 0),
         "conflicts": (res.get("conflicts") or [])[:20], "restored": bool(res.get("restored")),
         "error": (res.get("error") or "")[:200],
@@ -34356,6 +34357,8 @@ async def _tg_answer(text, meta=None, progress=None, channel="telegram", bot=Non
         # shows them under the bot's assistant instead of TOHA Core.
         # A plain string, so a hook reading the turn (a shallow copy) cannot edit it for the next reader.
         _luot["bot_id"] = str(bot["id"])
+        # Where the inbox files this chat: one chat id can exist under two accounts (Group Brain search).
+        _luot["inbox_account"], _luot["inbox_channel"] = chatbot_runtime.inbox_address(bot, meta)
         # Full access is the owner's own channel by choice; every lower level is held to bot_paths (2026-12-22).
         _luot["bot_full"] = str(bot.get("muc_quyen") or "").strip().lower() == "full"
         if isinstance(bot.get("_bot_agent"), dict):

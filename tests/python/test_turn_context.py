@@ -297,6 +297,10 @@ async def part_tg_answer():
     check("6 bot turn: sender is the person, not the group",
           t and t["sender_id"] == "U-an" and t["chat_id"] == "G-shop", t)
     check("6 bot turn: never the owner", t and t["la_chu"] is False, t)
+    for acc in ("acc-1", "acc-2"):       # Group Brain search tells two accounts with one chat id apart by this
+        await main._tg_answer("hi", {**meta, "account_id": acc}, None, channel="zalo_personal", bot=bot, ghi_kho=False)
+        t = seen[-1][1]
+        check(f"6 bot turn: names the account the inbox files the chat under ({acc})", t and t.get("inbox_account") == acc, t)
 
     await main._tg_answer("hi", {"chat_id": "123", "user_id": "123", "chat_type": "private"}, None,
                           channel="telegram", ghi_kho=False)

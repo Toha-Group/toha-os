@@ -86,22 +86,20 @@ class GroupBrainStore:
         self.config_path = self.dir / "config.json"
         self.state_path = self.dir / "state.json"
         self._lock = threading.RLock()
-        self._good: set[Path] = set()       # files whose content on disk is known to be whole
         self.config: Optional[dict] = None
         self.state: Optional[dict] = None
         self.reload_config()
         self.reload_state()
+        self._drop_leftovers()
 
     def _load(self, path: Path, current: Optional[dict], fallback: dict) -> dict:
-        """What `path` holds. A damaged or locked file gives what this process already knows, else the copy saved just
-        before it. A file that is not there gives the defaults."""
+        """What `path` holds. A damaged or locked file gives what this process already knows, else its spare
+        copy. A file that is not there gives the defaults."""
         try:
             data = _parse(path)
-            self._good.add(path)
         except FileNotFoundError:
             data = {}
         except (OSError, ValueError) as exc:
-            self._good.discard(path)
             _log(f"{path.name} cannot be read ({type(exc).__name__}), using the last good copy")
             if current is not None:
                 return current
@@ -112,13 +110,23 @@ class GroupBrainStore:
         return {**copy.deepcopy(fallback), **data}
 
     def _save(self, path: Path, payload: dict) -> None:
-        if path in self._good:
+        """The file first, then its spare copy with the same content: a crash damages one of them at most, and what was
+        taken out (a recalled message, a password) stays in neither."""
+        data = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+        _write_file(path, data)
+        try:
+            _write_file(_spare(path), data)
+        except OSError as exc:
+            _log(f"no spare copy of {path.name}: {exc}")
+
+    def _drop_leftovers(self) -> None:
+        """Half-written files of a run that was cut off: they hold chat text and nobody reads them."""
+        for path in self.dir.glob(".*.json*.tmp"):
             try:
-                _write_file(_spare(path), path.read_bytes())
-            except OSError as exc:
-                _log(f"no spare copy of {path.name}: {exc}")
-        _write_file(path, json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8"))
-        self._good.add(path)
+                if time.time() - path.stat().st_mtime > 3600:
+                    path.unlink()
+            except OSError:
+                continue
 
     def reload_config(self) -> dict:
         with self._lock:

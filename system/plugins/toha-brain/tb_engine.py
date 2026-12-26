@@ -11,7 +11,8 @@ from typing import Callable, Optional
 import localefmt
 from tb_distill import SYSTEM_PROMPT, build_prompt, parse_result, service_problem
 from tb_store import GroupBrainStore
-from tb_text import hide_alone, hide_follow_up, looks_like_secret, redact, short_id
+from tb_text import (hidden_values, hide_alone, hide_follow_up, looks_like_secret, names_secret, points_back,
+                     redact, short_id)
 from tb_vault import LABELS, GroupBrainVault, raw_block_id, vault_lang
 
 FETCH_LIMIT = 100
@@ -24,6 +25,9 @@ SERVICE_RETRY_FIRST_SECONDS = 900.0
 UNREADABLE_MAX = 5
 SET_ASIDE_RETRY_SECONDS = 6 * 3600.0
 REMEMBERED_IDS = 2000
+# Raise it when the hiding rules learn something: every group's old messages are then read again (`_clean_old_secrets`).
+HIDING_RULES = 1
+NAMED_AFTER_SECONDS = 120.0     # "476128", then "mã OTP đó"
 
 
 class UnreadableAnswer(ValueError):
@@ -62,6 +66,12 @@ def taken_back_ids(row: dict) -> list[str]:
 
 def normalize_inbox_row(row: dict, lang: str = "vi") -> Optional[dict]:
     """Convert a `conversations.messages_after` row into a Group Brain message, None for events and reactions."""
+    msg = _plain_row(row, lang)
+    return msg and {**msg, "text": redact(msg["text"]), "quote": redact(msg["quote"])}
+
+
+def _plain_row(row: dict, lang: str) -> Optional[dict]:
+    """`normalize_inbox_row` with secrets still readable. Never stored, never sent."""
     meta = _row_metadata(row)
     kind = str(row.get("message_type") or "text").lower()
     if row.get("sender_type") == "system" or kind == "reaction" or meta.get("member_join") or meta.get("join_request"):
@@ -90,9 +100,9 @@ def normalize_inbox_row(row: dict, lang: str = "vi") -> Optional[dict]:
         "id": str(row.get("external_message_id") or f"row-{row.get('id')}"),
         "sender": str(row.get("sender_name") or row.get("sender_id") or "").strip(),
         "sender_id": str(row.get("sender_id") or row.get("sender_name") or "").strip(),
-        "text": redact(text),
+        "text": text,
         "ts": float(row.get("created_at") or time.time()),
-        "quote": redact(quote) if quote else "",
+        "quote": quote,
         "quote_id": quote_id,
         "edited": bool(meta.get("edited") or meta.get("edited_at")),
         "revoked": revoked,
@@ -195,14 +205,7 @@ class GroupBrainEngine:
         """Once per group: versions before 1.0.2 emptied only the raw line of a recalled message."""
         if g.get("recall_swept"):
             return
-        ids, after = [], 0
-        while rows := self.fetch_after(cfg_entry["channel"], cfg_entry["account_id"], cfg_entry["chat_id"], after, FETCH_LIMIT):
-            fresh = [int(row.get("id") or 0) for row in rows if int(row.get("id") or 0) > after]
-            for row in rows:
-                ids.extend(taken_back_ids(row))
-            if len(rows) < FETCH_LIMIT or not fresh:
-                break
-            after = max(fresh)
+        ids = [i for row in self._all_rows(cfg_entry) for i in taken_back_ids(row)]
         if ids:
             self._take_back(cfg_entry, g, vault, ids)
         left = vault.revoked_ids(g) - {raw_block_id(i) for i in ids}     # the inbox no longer has the notice
@@ -211,8 +214,112 @@ class GroupBrainEngine:
         g["recall_swept"] = True
         self.store.save_state()
 
-    def _hide_secrets(self, g: dict, msg: dict) -> None:
-        """What `redact` cannot see in one message alone: a value sent after its name, and a quote of a hidden message."""
+    def _all_rows(self, cfg_entry: dict):
+        after = 0
+        while rows := self.fetch_after(cfg_entry["channel"], cfg_entry["account_id"], cfg_entry["chat_id"], after, FETCH_LIMIT):
+            yield from rows
+            last = max(int(row.get("id") or 0) for row in rows)
+            if len(rows) < FETCH_LIMIT or last <= after:
+                return
+            after = last
+
+    def _clean_old_secrets(self, cfg_entry: dict, g: dict, vault: GroupBrainVault) -> None:
+        """Messages archived under older hiding rules, or by an older version after a rollback, are read again from the
+        inbox with today's rules, before any of them can go to the AI. Only the values go: from the messages that wait,
+        from a saved answer, and from the lines this plugin wrote. Every step gives the same result when run twice, and
+        the mark is saved last, so a run that was cut off starts over."""
+        upto = int(g.get("cursor_id") or 0)
+        if g.get("secrets_checked") == [HIDING_RULES, upto]:
+            return
+        fresh = {"recalled": g.get("recalled") or []}
+        fixes: dict[str, dict] = {}
+        clean: dict[str, dict] = {}
+        plain: dict[str, dict] = {}
+        before: list[dict] = []
+
+        def note(msg: dict) -> None:
+            bid = raw_block_id(msg["id"])
+            values = hidden_values(plain[bid]["text"], msg["text"])
+            quote = msg["quote"] == "[redacted]" and plain[bid]["quote"] != ""
+            if values or quote:
+                fixes[bid], clean[bid] = {"values": values, "quote": quote}, msg
+
+        seen: set[str] = set()
+        for row in self._all_rows(cfg_entry):
+            if int(row.get("id") or 0) > upto:
+                break
+            old = _plain_row(row, vault.lang)
+            if not old or old["revoked"]:
+                continue
+            bid = raw_block_id(old["id"])
+            seen.add(bid)
+            plain[bid] = old
+            msg = {**old, "text": redact(old["text"]), "quote": redact(old["quote"])}
+            earlier = self._hide_secrets(fresh, msg, before)
+            for changed in (earlier, msg):
+                if changed:
+                    note(changed)
+            before.append(msg)
+            if len(before) > 50:
+                plain.pop(raw_block_id(before.pop(0)["id"]), None)
+
+        waiting = g.get("pending_batch")
+        kept = [g.get("pending_messages") or [], *(f["messages"] for f in g.get("failed_batches") or []),
+                *([waiting["messages"]] if waiting else [])]
+        lost: dict = {}
+        doubtful = 0
+        for m in sorted((m for messages in kept for m in messages), key=lambda m: (int(m.get("row_id") or 0), float(m.get("ts") or 0))):
+            bid = raw_block_id(m["id"])
+            if bid in clean:
+                m.update(text=clean[bid]["text"], quote=clean[bid]["quote"])
+                continue
+            text = m["text"] = redact(m.get("text"))
+            m["quote"] = redact(m.get("quote"))
+            if bid in seen or "[redacted" in text:
+                continue
+            # The inbox no longer has it: judge by what waits beside it. A value nobody named is not sent either, and
+            # the archive keeps it for the owner to look at.
+            m["text"] = hide_follow_up(lost, str(m.get("sender_id") or m.get("sender") or ""), text, float(m.get("ts") or 0))
+            if m["text"] != text:
+                fixes[bid] = {"values": hidden_values(text, m["text"]), "quote": False}
+            elif looks_like_secret(text):
+                m["text"] = hide_alone(text, bare=False)
+                doubtful += 1
+
+        values = {v for fix in fixes.values() for v in fix["values"]}
+        long = sorted((v for v in values if len(v) >= 6), key=len, reverse=True)
+
+        def strip(value):
+            if isinstance(value, str):
+                for secret in long:
+                    value = value.replace(secret, "[redacted]")
+                return value
+            if isinstance(value, list):
+                return [strip(x) for x in value]
+            return {k: strip(v) for k, v in value.items()} if isinstance(value, dict) else value
+
+        if waiting:
+            waiting["result"] = strip(waiting["result"])
+        for task in g.get("tasks") or []:
+            task["text"] = strip(task.get("text") or "")
+        g["topics"] = [topic for topic in g.get("topics") or [] if strip(topic) == topic]
+        lines = left = 0
+        if fixes:
+            lines, left = vault.hide_values(g, fixes)
+        if lines or left or doubtful:
+            was = g.get("old_secrets") or {}
+            g["old_secrets"] = {"at": self.clock(), "hidden": int(was.get("hidden") or 0) + lines, "left": left,
+                                "doubtful": int(was.get("doubtful") or 0) + doubtful}
+        g["hidden_ids"] = list(dict.fromkeys([*(g.get("hidden_ids") or []), *(fresh.get("hidden_ids") or [])]))[-REMEMBERED_IDS:]
+        g["secret_named"] = fresh.get("secret_named") or lost
+        if seen or not upto:        # an inbox that could not be read now is read again next round
+            g["secrets_checked"] = [HIDING_RULES, upto]
+        self.store.save_state()
+
+    def _hide_secrets(self, g: dict, msg: dict, before: list[dict]) -> Optional[dict]:
+        """What `redact` cannot see in one message alone: a value sent after its name, and a quote of a hidden message.
+        Returns the message of `before` (the oldest first) that this one says was a secret, now hidden, None if none."""
+        earlier = None
         hidden = g.setdefault("hidden_ids", [])
         clean = msg["text"]
         if not msg["revoked"]:
@@ -220,18 +327,37 @@ class GroupBrainEngine:
         if clean != msg["text"]:
             msg["text"] = clean
             hidden.append(raw_block_id(msg["id"]))
-            del hidden[:-REMEMBERED_IDS]
+        elif not msg["revoked"] and names_secret(clean):
+            earlier = self._named_too_late(msg, before)
+            if earlier:
+                hidden.append(raw_block_id(earlier["id"]))
+        del hidden[:-REMEMBERED_IDS]
         if msg["quote"]:
             target = raw_block_id(msg["quote_id"]) if msg["quote_id"] else ""
             if target and target in (g.get("recalled") or []):
                 msg["quote"] = ""
-            elif target in hidden or looks_like_secret(msg["quote"]):
+            elif target in hidden or looks_like_secret(msg["quote"]) or (
+                    not target and hidden and hide_alone(msg["quote"], bare=False) != msg["quote"]):
                 msg["quote"] = "[redacted]"
             if target:
                 quotes = g.setdefault("quotes", {})
                 quotes[raw_block_id(msg["id"])] = target
                 for old in list(quotes)[:-REMEMBERED_IDS]:
                     del quotes[old]
+        return earlier
+
+    @staticmethod
+    def _named_too_late(msg: dict, before: list[dict]) -> Optional[dict]:
+        """The sender's message right before `msg`, when it was the secret `msg` names: "476128", then "mã OTP đó", or a
+        name that reached the inbox after its value."""
+        last = next((m for m in reversed(before) if m.get("sender_id") == msg["sender_id"]), None)
+        if not last or abs(msg["ts"] - last["ts"]) > NAMED_AFTER_SECONDS or not (points_back(msg["text"]) or msg["ts"] < last["ts"]):
+            return None
+        clean = hide_alone(last["text"], bare=False) if looks_like_secret(last["text"]) else last["text"]
+        if clean == last["text"]:
+            return None
+        last["text"] = clean
+        return last
 
     def _archive_new(self, cfg_entry: dict, g: dict, vault: GroupBrainVault) -> int:
         """Drain unread inbox rows through the cursor into the raw archive. Returns how many messages were added."""
@@ -246,7 +372,12 @@ class GroupBrainEngine:
                 gone.extend(taken_back_ids(row))
                 norm = normalize_inbox_row(row, vault.lang)
                 if norm:
-                    self._hide_secrets(g, norm)
+                    before = [*(g.get("pending_messages") or [])[-50:], *batch]
+                    texts = {id(m): m["text"] for m in before}
+                    earlier = self._hide_secrets(g, norm, before)
+                    if earlier and not any(m is earlier for m in batch):        # its line is in the archive already
+                        vault.hide_values(g, {raw_block_id(earlier["id"]): {
+                            "values": hidden_values(texts[id(earlier)], earlier["text"]), "quote": False}})
                     batch.append(norm)
             if batch:
                 vault.write_raw(g, batch)
@@ -257,6 +388,7 @@ class GroupBrainEngine:
             if gone:
                 self._take_back(cfg_entry, g, vault, gone)
             g["cursor_id"] = max([int(g.get("cursor_id") or 0)] + [int(row.get("id") or 0) for row in rows])
+            g["secrets_checked"] = [HIDING_RULES, g["cursor_id"]]
             self.store.save_state()
             if len(rows) < FETCH_LIMIT:
                 return added
@@ -374,6 +506,12 @@ class GroupBrainEngine:
             except ValueError as exc:
                 raise UnreadableAnswer(localefmt.chu("AI trả lời sai khuôn", "the AI's answer was not in the agreed form")
                                        + f": {exc}") from exc
+            dropped = parsed.pop("dropped")
+            if dropped and not (failed.get("tries") if failed is not None else g.get("unreadable")):
+                # Ask once more for the whole answer; nothing is written yet, so nothing can be written twice. The second
+                # time the good items are kept: the messages themselves are in the archive either way.
+                raise UnreadableAnswer(localefmt.chu(f"AI trả lời hỏng một phần ({dropped} mục thiếu nội dung hoặc nguồn)",
+                                                     f"part of the AI's answer was bad ({dropped} items without text or source)"))
         except Exception as exc:
             problem = exc
         if problem is not None:
@@ -409,9 +547,10 @@ class GroupBrainEngine:
         # 1. Archive everything new, recalls included. No AI is needed for this part.
         vault.touched.clear()
         self._sweep_old_recalls(cfg_entry, g, vault)
+        self._clean_old_secrets(cfg_entry, g, vault)
         if vault.touched:
             vault.write_home(self.store.state, self._is_tracked, self.clock())
-            self._commit_vault(brain_root, vault, f"toha-brain: remove recalled messages for {g['note']}")
+            self._commit_vault(brain_root, vault, f"toha-brain: remove recalled messages and secrets for {g['note']}")
         archived = self._archive(cfg_entry, g, vault, brain_root)
 
         # 2. Write an answer the last run saved but did not finish writing (crash-safe idempotency)

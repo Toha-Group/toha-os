@@ -63,11 +63,19 @@ claude_cli.auth_status = lambda: {"connected": False}
 aux_engine.CONNECTED_IDS = lambda cfg: ["anthropic-cli", "openai-oauth"]
 check("another AI signed in: the AI step is done", steps(FRESH)["ai"] is True)
 
-zalo.tai_khoan = lambda: [{"id": "z1"}]
+READING = {"id": "z1", "loi": "", "lan_cuoi": 1.0, "push": False}
+zalo.tai_khoan = lambda: [READING]
 zalo.saved_groups = lambda conn: {}
 check("Zalo connected but recording off or no group ticked: not done", steps(FRESH)["zalo"] is False)
 zalo.saved_groups = lambda conn: {"g1": 1.0}
 check("a ticked group: done", steps(FRESH)["zalo"] is True)
+zalo.tai_khoan = lambda: [{**READING, "loi": "phiên Zalo hết hạn"}]
+expired = next(it for it in toha_setup_status.evaluate(FRESH)["items"] if it["id"] == "zalo")
+check("a group is ticked but the Zalo sign-in expired: not done, and the hint says why",
+      expired["done"] is False and expired["hint"] == "phiên Zalo hết hạn", expired)
+zalo.tai_khoan = lambda: [{**READING, "lan_cuoi": 0}]
+check("nothing was read since the app started: not done yet", steps(FRESH)["zalo"] is False)
+zalo.tai_khoan = lambda: [READING]
 zalo.saved_groups = lambda conn: None
 check("a bot answers on the account: done", steps(FRESH)["zalo"] is True)
 

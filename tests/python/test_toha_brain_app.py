@@ -226,6 +226,14 @@ check("6. the page shows the reason and when it tries again", g["last_error"] ==
 before = len(asked)
 rt.engine.tick(force_distill=True)
 check("6. pressing Distill now tries at once", len(asked) == before + 1)
+for what, event in (("signed out", {"content": "Failed to authenticate. API Error: 401 OAuth access token has expired. Re-authenticate to continue."}),
+                    ("out of plan usage", {"content": "You've hit your limit · resets 1:50am", "is_error": True})):
+    FakeCli.events = [{"type": "final", **event}]
+    for _ in range(tb_engine.UNREADABLE_MAX + 2):
+        rt.engine.tick(force_distill=True)
+    check(f"6. an AI that is {what} answers with a sentence: the messages wait, however long it lasts",
+          len(g["pending_messages"]) == 1 and "khuôn" not in g["last_error"], (len(g["pending_messages"]), g["last_error"]))
+g["fail_count"] = 0
 FakeCli.events = [{"type": "final", "content": "xin chào"}]
 for _ in range(tb_engine.UNREADABLE_MAX + 2):
     rt.engine.tick(force_distill=True)

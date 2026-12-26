@@ -20820,6 +20820,13 @@ async def _group_brain_ask(system_prompt: str, prompt: str) -> str:
     async for ev in cli.query(prompt):
         if ev.get("type") == "final":
             final = ev.get("content", "") or ""
+            # Claude Code reports a signed-out account, a used-up plan or a token race as a normal answer. Taken as
+            # one, the plugin would call it unreadable and in the end drop the messages.
+            if aux_engine.final_loi_dang_nhap(final):
+                raise RuntimeError(localefmt.chu("AI đã mất đăng nhập, vào trang Models đăng nhập lại",
+                                                 "the AI is signed out, sign in again on the Models page"))
+            if ev.get("is_error") or ev.get("dua_token"):
+                raise RuntimeError(final.strip()[:200] or "engine error")
         elif ev.get("type") == "error":
             raise RuntimeError(str(ev.get("content") or "engine error")[:200])
     return final

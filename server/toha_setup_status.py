@@ -22,9 +22,20 @@ def _ai_ready(settings: dict) -> bool:
 
 
 def _zalo_ready(settings: dict) -> bool:
-    """A Zalo account is connected and its messages are being read: recording is on, or a bot answers on it."""
+    """A Zalo account may be read (a group is ticked, or a bot answers on it) and its last read worked. An expired
+    sign-in keeps the ticked groups, so those alone prove nothing."""
     import zalo_personal_channel as zalo
-    return any(zalo.saved_groups(account["id"]) != {} for account in zalo.tai_khoan())
+    return any(zalo.saved_groups(account["id"]) != {} and not account["loi"] and (account["lan_cuoi"] or account["push"])
+               for account in zalo.tai_khoan())
+
+
+def _zalo_error() -> str:
+    """Why reading Zalo fails now, "" when it does not."""
+    try:
+        import zalo_personal_channel as zalo
+        return next((account["loi"] for account in zalo.tai_khoan() if account["loi"]), "")
+    except Exception:  # noqa: BLE001 - the usual hint is shown instead
+        return ""
 
 
 def _group_brain_ready(settings: dict) -> bool:
@@ -63,7 +74,7 @@ def evaluate(settings: Optional[dict] = None) -> dict:
                    "Open the Models page and sign in to Claude, ChatGPT or Gemini, or enter an API key.")},
         {"id": "zalo", "done": _check(_zalo_ready, settings),
          "title": t("Kết nối Zalo và chọn nhóm", "Connect Zalo and choose groups"),
-         "hint": t("Quét mã QR bằng số Zalo phụ ở trang Ứng dụng, rồi bật Ghi hội thoại và tích nhóm ở trang Chatbot.",
+         "hint": _zalo_error() or t("Quét mã QR bằng số Zalo phụ ở trang Ứng dụng, rồi bật Ghi hội thoại và tích nhóm ở trang Chatbot.",
                    "Scan the QR code with a secondary Zalo number on the Apps page, then turn on recording and tick groups "
                    "on the Chatbot page.")},
         {"id": "group_brain", "done": _check(_group_brain_ready, settings),

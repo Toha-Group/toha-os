@@ -4,6 +4,17 @@
 
 Newest release first. You can also read it inside the app under **Settings → Updates**.
 
+## [1.0.2] - 2026-12-26
+### Security
+- **Passwords and OTP codes split over several messages are hidden too.** In 1.0.1, sending "OTP" and then the code in the next message let the code into the notes. Forms such as `access_token`, `client_secret` and `DB_PASSWORD` are now hidden as well. Update if you have turned on Group Brain.
+- **A message recalled on Zalo is also removed from the notes and the Inbox.** Its text is removed from the original messages, notes, tasks, quotes and the Inbox of groups with Group Brain on. What was already sent to the AI and older backup history cannot be taken back.
+- **Group Brain accepts groups only.** It cannot be turned on for a private chat, and a private chat turned on earlier is no longer read.
+### Fixed
+- **Messages are no longer marked done when the AI gives a broken answer.** They are kept, and the Group Brain page shows how many and why. Press "Distill now" to try again.
+- **The steps after installing show done only when things really work.** Group Brain must be on with its brain folder in place, and the latest backup must have succeeded.
+- **The Group Brain page follows the light or dark theme of the app.**
+- **The install guide for Claude Code and Codex recognises a machine that already has a TOHA account** and no longer asks to create one again.
+
 ## [1.0.1] - 2026-12-26
 ### Added
 - **Group Brain.** Turn on a Zalo or Telegram group and its messages are written into Obsidian, where the AI draws out tasks, decisions, knowledge and customers with links to the original messages. A group can only ask about its own notes. A message recalled on Zalo also loses its text in the archive.

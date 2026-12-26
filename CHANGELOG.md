@@ -4,6 +4,17 @@
 
 Bản mới nhất ở trên cùng. Xem ngay trong app tại **Cài đặt → Cập nhật**.
 
+## [1.0.2] - 2026-12-26
+### Bảo mật
+- **Mật khẩu và mã OTP gửi tách thành nhiều tin cũng được che.** Ở bản 1.0.1, nhắn "OTP" rồi gửi mã ở tin sau thì mã vẫn lọt vào ghi chú. Nay che thêm các kiểu như `access_token`, `client_secret`, `DB_PASSWORD`. Nên cập nhật nếu bạn đã bật Bộ não nhóm.
+- **Tin thu hồi trên Zalo cũng mất khỏi ghi chú và Hộp thư.** Nội dung bị xoá khỏi tin gốc, ghi chú, việc cần làm, phần trích dẫn và Hộp thư của nhóm đang bật Bộ não nhóm. Phần đã gửi cho AI và lịch sử sao lưu cũ thì không rút lại được.
+- **Bộ não nhóm chỉ nhận nhóm.** Không bật được cho chat riêng, và chat riêng lỡ bật từ trước thì không còn được đọc.
+### Sửa lỗi
+- **AI trả lời hỏng thì tin không bị coi là đã xong.** Tin được giữ lại, trang Bộ não nhóm hiện số tin và lý do. Bấm "Chưng cất ngay" để thử lại.
+- **Bảng kiểm sau khi cài chỉ báo xong khi chạy được thật.** Bộ não nhóm phải đang bật và có thư mục não, sao lưu phải có lần gần nhất thành công.
+- **Trang Bộ não nhóm theo đúng nền sáng hoặc tối của app.**
+- **Hướng dẫn cài cho Claude Code và Codex nhận ra máy đã có tài khoản TOHA**, không còn bảo tạo lại.
+
 ## [1.0.1] - 2026-12-26
 ### Thêm mới
 - **Bộ não nhóm.** Bật nhóm Zalo hoặc Telegram nào thì tin của nhóm đó được ghi vào Obsidian và AI rút ra việc cần làm, quyết định, kiến thức, khách hàng, có dẫn về tin gốc. Mỗi nhóm chỉ hỏi được ghi chú của chính nhóm đó. Tin thu hồi trên Zalo thì nội dung cũng bị xoá khỏi phần tin gốc.

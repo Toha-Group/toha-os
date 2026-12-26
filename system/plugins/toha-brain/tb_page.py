@@ -35,6 +35,8 @@ def _strings() -> dict:
         "col_on": t("Bật", "On"),
         "messages": t("{n} tin", "{n} messages"),
         "waiting": t("{n} tin chờ chưng cất", "{n} waiting to be distilled"),
+        "failed_batch": t("{n} tin AI trả lời hỏng, vẫn được giữ. Bấm Chưng cất ngay để thử lại. Lý do: {e}",
+                          "{n} messages the AI answered badly, all kept. Press Distill now to try again. Reason: {e}"),
         "last": t("Chưng cất lúc {t}", "Distilled at {t}"),
         "retry": t("Thử lại lúc {t}", "Next try at {t}"),
         "zalo_confirm": t("Zalo cá nhân dùng đường kết nối không chính thức, tài khoản có thể bị hạn chế, nên dùng số phụ.\n\n"
@@ -118,8 +120,16 @@ const el = (tag, text, cls) => {
   return n;
 };
 const time = (s) => new Date(s * 1000).toLocaleString(T.locale, {dateStyle: "short", timeStyle: "short"});
+// The app marks only its light theme (data-theme="light"); dark, the default, has no mark. See dashboard/theme.js.
+const paint = () => {
+  try {
+    document.documentElement.dataset.theme = parent.document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+  } catch (e) {}
+};
+paint();
 try {
-  document.documentElement.dataset.theme = parent.document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+  parent.addEventListener("toha-theme-change", paint);
+  addEventListener("pagehide", () => parent.removeEventListener("toha-theme-change", paint));
 } catch (e) {}
 for (const [id, key] of [["title", "title"], ["subtitle", "subtitle"], ["distill", "distill"], ["readyTitle", "ready_title"],
   ["groupsTitle", "groups_title"], ["noticeTitle", "notice_title"], ["copy", "copy"], ["offNote", "off_note"],
@@ -158,6 +168,7 @@ function groupRow(g, data) {
   brain.append(sel);
   status.append(el("div", T.messages.replace("{n}", g.message_count)));
   if (g.pending) status.append(el("div", T.waiting.replace("{n}", g.pending), "muted"));
+  if (g.failed) status.append(el("div", T.failed_batch.replace("{n}", g.failed).replace("{e}", () => g.failed_error), "bad"));
   if (g.last_distilled_at) status.append(el("div", T.last.replace("{t}", time(g.last_distilled_at)), "muted"));
   if (g.retry_at * 1000 > Date.now()) status.append(el("div", T.retry.replace("{t}", time(g.retry_at)), "muted"));
   const box = el("input");

@@ -41,6 +41,7 @@ LABELS = {
         "done_label": "xong",
         "edited_tag": "[đã sửa]",
         "revoked_tag": "[đã thu hồi]",
+        "summary_removed": "[đã gỡ tóm tắt vì có tin bị thu hồi]",
         "sec_decisions": "Quyết định",
         "sec_tasks": "Việc mới",
         "sec_done": "Việc đã xong",
@@ -91,6 +92,7 @@ LABELS = {
         "done_label": "done",
         "edited_tag": "[edited]",
         "revoked_tag": "[revoked]",
+        "summary_removed": "[summary removed: a message was recalled]",
         "sec_decisions": "Decisions",
         "sec_tasks": "New tasks",
         "sec_done": "Completed tasks",
@@ -140,8 +142,15 @@ def raw_block_id(msg_id: object) -> str:
     return f"m-{short_id(msg_id)}"
 
 
+def same_quote(said: str, texts: list[str]) -> bool:
+    """Whether a quote (as written in the archive) repeats one of `texts`: a channel may cut a long quote and not every
+    one gives the id of the quoted message."""
+    said = re.sub(r"(?: \.\.\. \(truncated\)|\.\.\.|…)$", "", said.strip()).strip()
+    return len(said) >= 5 and any(said == t or (len(said) >= 20 and t.startswith(said)) for t in texts)
+
+
 class GroupBrainVault:
-    """Append-only Obsidian vault writer that preserves manual user edits and deletions."""
+    """Obsidian vault writer. It only adds lines and preserves manual edits and deletions; `take_back` is the exception."""
 
     def __init__(self, root: Path | str, tz_name: str = "Asia/Ho_Chi_Minh", lang: str = "vi"):
         self.root = Path(root).resolve()
@@ -248,19 +257,141 @@ class GroupBrainVault:
             self.write_text(rel, f"{self._group_header(group)}\n{NEWEST_MARKER}\n")
         group["note_created"] = True
 
-    def revoke_raw(self, group: dict, msg_id: object) -> bool:
-        """Replace the archived text of a message taken back in the chat; its time and sender stay."""
-        folder = self.abs_path(f"{self.dirs['raw']}/{group['note']}")
-        bid = re.escape(raw_block_id(msg_id))
-        line = re.compile(rf"^(- \d\d:\d\d \*\*.*?\*\*:).* (\^{bid})[ \t]*$", re.MULTILINE)
-        for path in sorted(folder.glob("*.md"), reverse=True):
-            rel = f"{self.dirs['raw']}/{group['note']}/{path.name}"
-            cur = self.read_text(rel) or ""
-            new = line.sub(lambda m: f"{m.group(1)} {self.L['revoked_tag']} {m.group(2)}", cur, count=1)
-            if new != cur:
+    def _md_files(self, *keys: str) -> list[str]:
+        out = []
+        for key in keys:
+            folder = self.abs_path(self.dirs[key])
+            out.extend(f"{self.dirs[key]}/{p.name}" for p in sorted(folder.glob("*.md")) if p.is_file() and not p.is_symlink())
+        return out
+
+    def _raw_files(self, group: dict) -> list[str]:
+        folder = f"{self.dirs['raw']}/{group['note']}"
+        return [f"{folder}/{p.name}" for p in sorted(self.abs_path(folder).glob("*.md"), reverse=True)]
+
+    def revoked_ids(self, group: dict) -> set[str]:
+        """Archive ids of the messages the raw archive already shows as recalled."""
+        line = re.compile(rf"\*\*: {re.escape(self.L['revoked_tag'])}(?: {re.escape(self.L['revoked_tag'])})? \^(m-[0-9a-f]+)[ \t]*$", re.MULTILINE)
+        return {bid for rel in self._raw_files(group) for bid in line.findall(self.read_text(rel) or "")}
+
+    def take_back(self, state: dict, group: dict, gone: set[str]) -> tuple[set[str], list[str]]:
+        """Remove messages recalled in the chat (`gone`: archive ids) and everything the AI made from them.
+
+        Returns (archive ids of the messages concerned, the recalled texts). A message that quotes a recalled one is
+        concerned too: its quote is emptied, and what the AI made from it may repeat the quote. Lines the owner wrote
+        carry no source link of ours and stay."""
+        raw_line = re.compile(
+            rf"^(?P<head>- \d\d:\d\d \*\*.*?\*\*:)(?P<quote> _\({re.escape(self.L['reply_label'])}: (?P<said>.*?)\)_)? "
+            rf"(?P<body>.*) \^(?P<id>m-[0-9a-f]+)[ \t]*$", re.MULTILINE)
+        tag = self.L["revoked_tag"]
+        pages = {rel: self.read_text(rel) or "" for rel in self._raw_files(group)}
+        texts, known, when = [], set(), {}
+        for rel, text in pages.items():
+            for m in raw_line.finditer(text):
+                known.add(m["id"])
+                if m["id"] in gone:
+                    when[m["id"]] = f"{Path(rel).stem} {m['head'][2:7]}"
+                    if not m["body"].startswith(tag):
+                        texts.append(m["body"].removeprefix(f"{self.L['edited_tag']} "))
+        quotes = group.get("quotes") or {}
+        touched = set(gone)
+
+        def redraw(m: re.Match) -> str:
+            if m["id"] in gone:
+                return f"{m['head']} {tag} ^{m['id']}"
+            target = quotes.get(m["id"])
+            if m["quote"] and m["said"] != tag and (target in gone or (target not in known and same_quote(m["said"], texts))):
+                touched.add(m["id"])
+                when[m["id"]] = f"{day} {m['head'][2:7]}"
+                return f"{m['head']} _({self.L['reply_label']}: {tag})_ {m['body']} ^{m['id']}"
+            return m.group(0)
+
+        for rel, text in pages.items():
+            day = Path(rel).stem
+            new = raw_line.sub(redraw, text)
+            if new != text:
                 self.write_text(rel, new)
-                return True
-        return False
+        self._drop_made_from(state, group, touched, when)
+        return touched, texts
+
+    def _drop_made_from(self, state: dict, group: dict, ids: set[str], when: dict[str, str]) -> None:
+        """Take the AI's lines that link to the raw messages `ids` out of the notes, and the summaries that covered them."""
+        source = re.compile(rf"\[\[{re.escape(self.dirs['raw'] + '/' + group['note'])}/[^\]#]*#\^(m-[0-9a-f]+)\|")
+        own_block = re.compile(r" \^([vqkch]-[0-9a-f]+)[ \t]*$")
+        blocks: set[str] = set()
+        for rel in self._md_files("tasks", "decisions", "knowledge", "customers"):
+            text = self.read_text(rel) or ""
+            kept = []
+            for line in text.split("\n"):
+                block = own_block.search(line)
+                if block and ids.intersection(source.findall(line)):
+                    blocks.add(block[1])
+                else:
+                    kept.append(line)
+            new = "\n".join(kept)
+            if new == text:
+                continue
+            title = Path(rel).stem
+            if new.strip() == f"# {title}" and rel.startswith((self.dirs["knowledge"] + "/", self.dirs["customers"] + "/")):
+                self.abs_path(rel).unlink()     # nothing but our own heading is left, and the name came from the message
+                self._mark(rel)
+            else:
+                self.write_text(rel, new)
+            if not source.search(new):
+                group["topics"] = [t for t in group.get("topics") or [] if norm_key(t) != norm_key(title)]
+        emitted = state.setdefault("notes", {})
+        for block in blocks:
+            emitted.pop(block, None)            # said again by somebody else later, it may be noted again
+        lost = [t for t in group.get("tasks") or [] if t.get("id") in blocks]
+        group["tasks"] = [t for t in group.get("tasks") or [] if t.get("id") not in blocks]
+
+        batches = {b for b, members in (group.get("batches") or {}).items() if ids.intersection(members)}
+        listed = {m for members in (group.get("batches") or {}).values() for m in members}
+        unlisted = [stamp for bid, stamp in when.items() if bid not in listed]      # distilled before 1.0.2
+        self._clean_group_page(group, ids, source, blocks, {f"- {md_inline(t.get('text'), 600)}" for t in lost}, batches, unlisted)
+        for rel in self._md_files("daily") if batches else ():
+            text = self.read_text(rel) or ""
+            new = re.sub(r"^(- \d\d:\d\d \| \[\[[^\]]*\]\]:) .* \^(b-[0-9a-f]+)[ \t]*$",
+                         lambda m: f"{m[1]} {self.L['summary_removed']} ^{m[2]}" if m[2] in batches else m[0], text, flags=re.MULTILINE)
+            if new != text:
+                self.write_text(rel, new)
+
+    def _clean_group_page(self, group: dict, ids: set[str], source: re.Pattern, blocks: set[str], done_lines: set[str],
+                          batches: set[str], unlisted: list[str]) -> None:
+        rel = self.group_file(group)
+        text = self.read_text(rel)
+        if text is None or NEWEST_MARKER not in text:
+            return
+        head, marker, tail = text.partition(NEWEST_MARKER)      # above the marker is the owner's part
+        span = re.compile(r"^## (\d{4}-\d\d-\d\d) (\d\d:\d\d)(?:-| -> (\d{4}-\d\d-\d\d) )(\d\d:\d\d)$")
+        task_link = re.compile(r"#\^(v-[0-9a-f]+)\|")
+        out: list[str] = []
+        covered = False
+        for line in tail.split("\n"):
+            when = span.match(line)
+            if when:
+                first, last = f"{when[1]} {when[2]}", f"{when[3] or when[1]} {when[4]}"
+                covered = any(first <= stamp <= last for stamp in unlisted)
+            summary = re.search(r" \^(b-[0-9a-f]+)[ \t]*$", line)
+            if summary:
+                if covered:
+                    batches.add(summary[1])
+                if summary[1] in batches:
+                    line = f"{self.L['summary_removed']} ^{summary[1]}"
+            elif line.startswith("- ") and (ids.intersection(source.findall(line)) or blocks.intersection(task_link.findall(line))
+                                            or line in done_lines):
+                continue
+            out.append(line)
+        titles = {f"**{self.L[k]}**" for k in ("sec_decisions", "sec_tasks", "sec_done", "sec_knowledge", "sec_customers", "sec_questions")}
+        tidy: list[str] = []
+        for i, line in enumerate(out):
+            if line in titles and not (i + 1 < len(out) and out[i + 1].startswith("- ")):
+                if tidy and not tidy[-1]:
+                    tidy.pop()
+                continue
+            tidy.append(line)
+        new = head + marker + "\n".join(tidy)
+        if new != text:
+            self.write_text(rel, new)
 
     def write_raw(self, group: dict, messages: list[dict]) -> None:
         self.ensure_group_file(group)
@@ -282,7 +413,7 @@ class GroupBrainVault:
                 sender = md_inline(redact(msg.get("sender") or self.L["unknown_sender"]), 80)
                 quote = ""
                 if msg.get("quote"):
-                    quote = f" _({self.L['reply_label']}: {md_inline(redact(msg['quote']), 160)})_"
+                    quote = f" _({self.L['reply_label']}: {md_inline(redact(msg['quote']), 160).replace(')_', ') _')})_"
                 prefix = ""
                 if msg.get("revoked"):
                     prefix = f"{self.L['revoked_tag']} "
@@ -300,7 +431,7 @@ class GroupBrainVault:
 
     def source_links(self, group: dict, messages: list[dict], refs: list[int]) -> str:
         parts = []
-        for idx, ref_num in enumerate(refs[:3], 1):
+        for idx, ref_num in enumerate(refs, 1):      # every source: a recall finds its lines by these links
             msg = messages[ref_num - 1]
             raw_stem = self.raw_file(group, msg.get("ts", 0))[:-3]
             lbl = f"{self.L['source_label']} {idx}" if len(refs) > 1 else self.L["source_label"]
@@ -377,7 +508,8 @@ class GroupBrainVault:
                 continue
             self.tick_task(done_id, now["date"])
             found["done"] = True
-            add_section(self.L["sec_done"], f"- {md_inline(found['text'], 600)}")
+            add_section(self.L["sec_done"], f"- {md_inline(found['text'], 600)} | "
+                                            f"[[{self.tasks_file()[:-3]}#^{done_id}|{self.L['home_open_link']}]]")
 
         for kn in result.get("knowledge", []):
             topic = safe_name(kn.get("topic"), self.L["topic_fallback"])
@@ -410,6 +542,10 @@ class GroupBrainVault:
                 f"- [ ] {md_inline(q['text'], 600)} | {group_link} | {src}")
 
         batch_block = f"b-{short_id(batch_id)}"
+        covers = group.setdefault("batches", {})
+        covers[batch_block] = [raw_block_id(m["id"]) for m in messages]
+        for old in list(covers)[:-300]:
+            del covers[old]
         group_rel = self.group_file(group)
         if not self.has_block(group_rel, batch_block):
             body = [f"## {span}", "", f"{md_inline(result['summary'], 2000)} ^{batch_block}"]

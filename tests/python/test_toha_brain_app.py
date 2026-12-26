@@ -86,20 +86,30 @@ const src = require('fs').readFileSync(0, 'utf8'), {script, data} = JSON.parse(s
 class N { constructor(t) { this.tag = t; this.kids = []; this.dataset = {}; }
   append(...k) { this.kids.push(...k); } replaceChildren(...k) { this.kids = k; } setAttribute() {}
   set innerHTML(v) { throw new Error('innerHTML'); } }
+let mark = null; const heard = [], themes = [];     // theme.js marks light only; dark has no attribute at all
 const ids = {}, document = {getElementById: (i) => ids[i] || (ids[i] = new N(i)), createElement: (t) => new N(t), documentElement: new N('html')};
 const ctx = {document, navigator: {}, console, setTimeout: () => 0, clearTimeout() {}, Date, JSON, Error,
-  parent: {document: {documentElement: {getAttribute: () => 'dark'}}}, fetch: async () => ({ok: true, json: async () => data})};
+  parent: {document: {documentElement: {getAttribute: () => mark}}, addEventListener: (e, f) => heard.push([e, f])},
+  addEventListener() {}, fetch: async () => ({ok: true, json: async () => data})};
 vm.runInNewContext(script, ctx);
+themes.push(document.documentElement.dataset.theme);
+for (mark of ['light', null]) {
+  heard.filter(([e]) => e === 'toha-theme-change').forEach(([, f]) => f());
+  themes.push(document.documentElement.dataset.theme);
+}
 setImmediate(() => setImmediate(() => { const tags = [], texts = [];
   (function walk(n) { tags.push(n.tag); if (n.textContent) texts.push(n.textContent); n.kids.forEach(walk); })(ids.groups);
-  console.log(JSON.stringify({tags, texts, theme: document.documentElement.dataset.theme, problem: ids.problem.textContent || ''})); }));
+  console.log(JSON.stringify({tags, texts, themes, problem: ids.problem.textContent || ''})); }));
 """
     script = page.split("<script>")[1].split("</script>")[0]
     out = subprocess.run(["node", "-e", js], input=json.dumps({"script": script, "data": status}), capture_output=True,
                          text=True, encoding="utf-8", timeout=30)
     drawn = json.loads(out.stdout) if out.returncode == 0 else {"tags": [], "texts": [], "error": out.stderr}
     check("2. a hostile group name is drawn as plain text", HOSTILE in drawn["texts"] and "img" not in drawn["tags"], drawn)
-    check("2. the page takes the dashboard's theme", drawn.get("theme") == "dark", drawn)
+    check("2. the page takes the dashboard's theme, also when it is switched while the page is open",
+          drawn.get("themes") == ["dark", "light", "dark"], drawn)
+    theme_js = (ROOT / "dashboard" / "theme.js").read_text(encoding="utf-8")
+    check("2. ...and the dashboard still announces it that way", "toha-theme-change" in theme_js and "removeAttribute" in theme_js)
 
 # ---- 3. turning a group on ----
 save = plugins_host.tim_http("toha-brain", "api/group", "POST")[1]["handler"]
@@ -235,16 +245,22 @@ for what, event in (("signed out", {"content": "Failed to authenticate. API Erro
           len(g["pending_messages"]) == 1 and "khuôn" not in g["last_error"], (len(g["pending_messages"]), g["last_error"]))
 g["fail_count"] = 0
 FakeCli.events = [{"type": "final", "content": "xin chào"}]
+asked.clear()
 for _ in range(tb_engine.UNREADABLE_MAX + 2):
     rt.engine.tick(force_distill=True)
-check("6. a batch no AI can answer in form is left as raw messages, it does not block the group", g["pending_messages"] == [], g["pending_messages"])
+check("6. a batch no AI can answer in form is set aside, it does not block the group and is not lost",
+      g["pending_messages"] == [] and [m["text"] for f in g["failed_batches"] for m in f["messages"]] == ["Khách A hỏi thêm 5 suất"],
+      (g["pending_messages"], g["failed_batches"]))
+row = next(r for r in route["handler"](None, lp.ctx)["groups"] if r["key"] == key)
+check("6. ...and the page counts it, with the reason", row["failed"] == 1 and "khuôn" in row["failed_error"], row)
 raw = "".join(p.read_text(encoding="utf-8") for p in (vault / "90_Tin gốc" / "Kinh doanh").glob("*.md"))
 check("6. ...and its messages are still in the archive", "thêm 5 suất" in raw)
 FakeCli.events = [{"type": "final", "content": json.dumps({"summary": "", "decisions": []})}]
 say("-100", "ok", title="Kinh doanh")
 asked.clear()
 rt.engine.tick(force_distill=True)
-check("6. small talk with nothing to note is finished, not an error", g["pending_messages"] == [] and not g["last_error"] and len(asked) == 1, g["last_error"])
+check("6. small talk with nothing to note is finished, not an error; the batch set aside gets its new try",
+      g["pending_messages"] == [] and g["failed_batches"] == [] and not g["last_error"] and len(asked) == 2, (g["last_error"], len(asked)))
 bridge.wire(ask=main._group_brain_ask, paused=lambda: "plan nearly used up", loop=loop)
 say("-100", "Nhắc lại giá", title="Kinh doanh")
 clock[0] += 7200

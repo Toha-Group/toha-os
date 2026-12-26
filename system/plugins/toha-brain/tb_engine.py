@@ -9,21 +9,29 @@ from pathlib import Path
 from typing import Callable, Optional
 
 import localefmt
-from tb_distill import SYSTEM_PROMPT, build_prompt, parse_result
+from tb_distill import SYSTEM_PROMPT, build_prompt, parse_result, service_problem
 from tb_store import GroupBrainStore
-from tb_text import redact, short_id
-from tb_vault import LABELS, GroupBrainVault, vault_lang
+from tb_text import hide_follow_up, looks_like_secret, redact, short_id
+from tb_vault import LABELS, GroupBrainVault, raw_block_id, vault_lang
 
 FETCH_LIMIT = 100
 RETRY_FIRST_SECONDS = 120.0
 RETRY_MAX_SECONDS = 6 * 3600.0
-# A batch whose answer cannot be read this many times in a row is left as raw messages, so one odd message never
-# blocks the group for good.
+# A used-up plan comes back after hours, not minutes.
+SERVICE_RETRY_FIRST_SECONDS = 900.0
+# A batch whose answer cannot be read this many times is set aside, so one odd message never blocks the group. It is
+# kept: tried again by itself once, later, and each time the owner presses "Distill now".
 UNREADABLE_MAX = 5
+SET_ASIDE_RETRY_SECONDS = 6 * 3600.0
+REMEMBERED_IDS = 2000
 
 
 class UnreadableAnswer(ValueError):
     """The AI answered, but not in the agreed JSON."""
+
+
+class ServiceProblem(RuntimeError):
+    """The AI service answered with a sentence about the plan, the account or itself. The messages are fine: they wait."""
 
 
 def _parse_metadata(raw) -> dict:
@@ -74,13 +82,18 @@ def normalize_inbox_row(row: dict, lang: str = "vi") -> Optional[dict]:
         return None
     quoted = meta.get("replyTo") or meta.get("quote")
     quote = str(quoted.get("text") or "") if isinstance(quoted, dict) else ""
+    quote_id = ""
+    if isinstance(quoted, dict):
+        quote_id = str(quoted.get("msgId") or quoted.get("globalMsgId") or quoted.get("id") or "").strip()
     return {
         "row_id": int(row.get("id") or 0),
         "id": str(row.get("external_message_id") or f"row-{row.get('id')}"),
         "sender": str(row.get("sender_name") or row.get("sender_id") or "").strip(),
+        "sender_id": str(row.get("sender_id") or row.get("sender_name") or "").strip(),
         "text": redact(text),
         "ts": float(row.get("created_at") or time.time()),
         "quote": redact(quote) if quote else "",
+        "quote_id": quote_id,
         "edited": bool(meta.get("edited") or meta.get("edited_at")),
         "revoked": revoked,
     }
@@ -104,6 +117,8 @@ class GroupBrainEngine:
         get_tz: Optional[Callable[[], str]] = None,
         get_lang: Optional[Callable[[], str]] = None,
         ai_paused: Optional[Callable[[], str]] = None,
+        is_group: Optional[Callable[[str, str, str], Optional[bool]]] = None,
+        forget_fn: Optional[Callable[[str, str, str, list[str]], None]] = None,
         clock: Optional[Callable[[], float]] = None,
     ):
         self.store = store
@@ -114,6 +129,8 @@ class GroupBrainEngine:
         self.get_tz = get_tz
         self.get_lang = get_lang
         self.ai_paused = ai_paused
+        self.is_group = is_group        # whether a chat is a group: None when the inbox does not know it, raises when unreadable
+        self.forget_fn = forget_fn      # empties recalled messages in the inbox
         self.clock = clock or time.time
         self._busy = threading.Lock()
 
@@ -137,11 +154,82 @@ class GroupBrainEngine:
         cfg = self.store.config.get("groups", {}).get(key)
         return bool(cfg and cfg.get("enabled"))
 
-    def _take_back(self, vault: GroupBrainVault, g: dict, ids: list[str]) -> None:
-        for msg_id in ids:
-            vault.revoke_raw(g, msg_id)
-        gone = set(ids)
-        g["pending_messages"] = [m for m in g.get("pending_messages") or [] if m.get("id") not in gone]
+    def _take_back(self, cfg_entry: dict, g: dict, vault: GroupBrainVault, ids: list[str]) -> None:
+        """Messages recalled in the chat leave the archive, the notes, everything waiting and the inbox."""
+        gone = {raw_block_id(i) for i in ids}
+        remembered = dict.fromkeys([*(g.get("recalled") or []), *sorted(gone)])
+        g["recalled"] = list(remembered)[-REMEMBERED_IDS:]
+        waiting = g.get("pending_batch")
+        if waiting:     # an app that stopped half way may have written part of it already
+            g.setdefault("batches", {})[f"b-{short_id(waiting['id'])}"] = [raw_block_id(m["id"]) for m in waiting["messages"]]
+        touched, _texts = vault.take_back(self.store.state, g, gone)
+
+        def clean(messages: list[dict]) -> list[dict]:
+            left = [m for m in messages if raw_block_id(m["id"]) not in gone]
+            return [{**m, "quote": ""} if raw_block_id(m["id"]) in touched else m for m in left]
+
+        g["pending_messages"] = clean(g.get("pending_messages") or [])
+        g["failed_batches"] = [{**f, "messages": left} for f in g.get("failed_batches") or [] if (left := clean(f["messages"]))]
+        if waiting:
+            self._strip_batch(waiting, touched, vault)
+        if self.forget_fn:
+            self.forget_fn(cfg_entry["channel"], cfg_entry["account_id"], cfg_entry["chat_id"], ids)
+
+    @staticmethod
+    def _strip_batch(batch: dict, touched: set[str], vault: GroupBrainVault) -> None:
+        """Drop from an AI answer what rests on recalled messages. The messages stay in place, emptied: the answer refers
+        to them by position. The summary covers all of them, so it goes too."""
+        hit = {n for n, m in enumerate(batch["messages"], 1) if raw_block_id(m["id"]) in touched}
+        if not hit:
+            return
+        batch["messages"] = [{**m, "text": "", "quote": ""} if n in hit else m for n, m in enumerate(batch["messages"], 1)]
+        result, facts = batch["result"], False
+        for key in ("decisions", "tasks", "knowledge", "customers", "questions"):
+            result[key] = [item for item in result.get(key) or [] if not hit.intersection(item["refs"])]
+            facts = facts or bool(result[key])
+        result["summary"] = vault.L["summary_removed"] if facts else ""
+
+    def _sweep_old_recalls(self, cfg_entry: dict, g: dict, vault: GroupBrainVault) -> None:
+        """Once per group: versions before 1.0.2 emptied only the raw line of a recalled message."""
+        if g.get("recall_swept"):
+            return
+        ids, after = [], 0
+        while rows := self.fetch_after(cfg_entry["channel"], cfg_entry["account_id"], cfg_entry["chat_id"], after, FETCH_LIMIT):
+            fresh = [int(row.get("id") or 0) for row in rows if int(row.get("id") or 0) > after]
+            for row in rows:
+                ids.extend(taken_back_ids(row))
+            if len(rows) < FETCH_LIMIT or not fresh:
+                break
+            after = max(fresh)
+        if ids:
+            self._take_back(cfg_entry, g, vault, ids)
+        left = vault.revoked_ids(g) - {raw_block_id(i) for i in ids}     # the inbox no longer has the notice
+        if left:
+            vault.take_back(self.store.state, g, left)
+        g["recall_swept"] = True
+        self.store.save_state()
+
+    def _hide_secrets(self, g: dict, msg: dict) -> None:
+        """What `redact` cannot see in one message alone: a value sent after its name, and a quote of a hidden message."""
+        hidden = g.setdefault("hidden_ids", [])
+        clean = msg["text"]
+        if not msg["revoked"]:
+            clean = hide_follow_up(g.setdefault("secret_named", {}), msg["sender_id"], msg["text"], msg["ts"])
+        if clean != msg["text"]:
+            msg["text"] = clean
+            hidden.append(raw_block_id(msg["id"]))
+            del hidden[:-REMEMBERED_IDS]
+        if msg["quote"]:
+            target = raw_block_id(msg["quote_id"]) if msg["quote_id"] else ""
+            if target and target in (g.get("recalled") or []):
+                msg["quote"] = ""
+            elif target in hidden or looks_like_secret(msg["quote"]):
+                msg["quote"] = "[redacted]"
+            if target:
+                quotes = g.setdefault("quotes", {})
+                quotes[raw_block_id(msg["id"])] = target
+                for old in list(quotes)[:-REMEMBERED_IDS]:
+                    del quotes[old]
 
     def _archive_new(self, cfg_entry: dict, g: dict, vault: GroupBrainVault) -> int:
         """Drain unread inbox rows through the cursor into the raw archive. Returns how many messages were added."""
@@ -156,6 +244,7 @@ class GroupBrainEngine:
                 gone.extend(taken_back_ids(row))
                 norm = normalize_inbox_row(row, vault.lang)
                 if norm:
+                    self._hide_secrets(g, norm)
                     batch.append(norm)
             if batch:
                 vault.write_raw(g, batch)
@@ -164,43 +253,116 @@ class GroupBrainEngine:
                 g["last_message_at"] = max(float(g.get("last_message_at") or 0), batch[-1]["ts"])
                 added += len(batch)
             if gone:
-                self._take_back(vault, g, gone)
+                self._take_back(cfg_entry, g, vault, gone)
             g["cursor_id"] = max([int(g.get("cursor_id") or 0)] + [int(row.get("id") or 0) for row in rows])
             self.store.save_state()
             if len(rows) < FETCH_LIMIT:
                 return added
 
-    def _finish_batch(self, g: dict, vault: GroupBrainVault) -> None:
+    def _archive(self, cfg_entry: dict, g: dict, vault: GroupBrainVault, brain_root: Path) -> int:
+        vault.touched.clear()
+        archived = self._archive_new(cfg_entry, g, vault)
+        if vault.touched:
+            vault.write_home(self.store.state, self._is_tracked, self.clock())
+            self._commit_vault(brain_root, vault, f"toha-brain: archive {archived} messages for {g['note']}")
+        return archived
+
+    def _finish_batch(self, g: dict, vault: GroupBrainVault, brain_root: Path) -> None:
+        count = len(g["pending_batch"]["messages"])
+        vault.touched.clear()
         vault.apply_batch(self.store.state, g, g["pending_batch"])
         vault.write_home(self.store.state, self._is_tracked, self.clock())
         g["pending_batch"] = None
         g["last_distilled_at"] = self.clock()
         g["last_error"] = ""
-        g["fail_count"] = 0
+        g["fail_count"] = g["unreadable"] = 0
         g["retry_at"] = 0.0
         self.store.save_state()
+        self._commit_vault(brain_root, vault, f"toha-brain: distill {count} messages for {g['note']}")
 
-    def _note_failure(self, g: dict, exc: Exception, pending: list[dict], chunk: list[dict]) -> dict:
+    def _note_failure(self, g: dict, exc: Exception, chunk: list[dict], failed: Optional[dict]) -> dict:
         """Remember the error and wait longer after each failure: every try is a paid AI call."""
-        g["fail_count"] = int(g.get("fail_count") or 0) + 1
-        g["last_error"] = redact(str(exc) or type(exc).__name__)[:300]
-        if isinstance(exc, UnreadableAnswer) and g["fail_count"] >= UNREADABLE_MAX:
-            g["pending_messages"] = pending[len(chunk):]
-            g["fail_count"] = 0
-            g["retry_at"] = 0.0
+        error = redact(str(exc) or type(exc).__name__)[:300]
+        unreadable = isinstance(exc, UnreadableAnswer)
+        tries = int(g.get("fail_count") or 0) + 1
+        if unreadable and failed is not None:
+            failed.update(error=error, at=self.clock(), tries=int(failed.get("tries") or 0) + 1)
         else:
-            g["retry_at"] = self.clock() + min(RETRY_MAX_SECONDS, RETRY_FIRST_SECONDS * 2 ** (g["fail_count"] - 1))
+            g["fail_count"], g["last_error"] = tries, error
+            first = SERVICE_RETRY_FIRST_SECONDS if isinstance(exc, ServiceProblem) else RETRY_FIRST_SECONDS
+            g["retry_at"] = self.clock() + min(RETRY_MAX_SECONDS, first * 2 ** min(tries - 1, 20))
+            g["unreadable"] = int(g.get("unreadable") or 0) + (1 if unreadable else 0)
+            if g["unreadable"] >= UNREADABLE_MAX:
+                self._remove_pending(g, chunk)
+                if chunk:
+                    g.setdefault("failed_batches", []).append({"messages": chunk, "error": error, "at": self.clock(), "tries": 1})
+                g["fail_count"] = g["unreadable"] = 0
+                g["retry_at"] = 0.0
         self.store.save_state()
-        _log(f"distill failed ({g['fail_count']}): {g['last_error']}")
-        return {"ok": False, "distilled": 0, "error": g["last_error"]}
+        _log(f"distill failed ({tries}): {error}")
+        return {"ok": False, "distilled": 0, "error": error}
+
+    @staticmethod
+    def _remove_pending(g: dict, chunk: list[dict]) -> None:
+        taken = {m["id"] for m in chunk}
+        g["pending_messages"] = [m for m in g.get("pending_messages") or [] if m["id"] not in taken]
+
+    def _check_is_group(self, cfg_entry: dict, g: dict) -> None:
+        """Only group chats are archived, whatever the settings file says. Raises with the reason for the page."""
+        if self.is_group is None:
+            return
+        known = self.is_group(cfg_entry["channel"], cfg_entry["account_id"], cfg_entry["chat_id"])
+        if known:
+            return
+        if known is False:      # nothing of a private chat may wait here for the AI
+            if g.get("pending_messages") or g.get("pending_batch") or g.get("failed_batches"):
+                g["pending_messages"], g["pending_batch"], g["failed_batches"] = [], None, []
+                self.store.save_state()
+            raise RuntimeError(localefmt.chu("Đây là chat riêng, Bộ não nhóm chỉ ghi nhóm chat. Hãy tắt dòng này.",
+                                             "This is a private chat, Group Brain only archives group chats. Turn this row off."))
+        raise RuntimeError(localefmt.chu("Không thấy nhóm này trong hộp thư", "This group is not in the inbox"))
+
+    def _distill(self, cfg_entry: dict, g: dict, vault: GroupBrainVault, brain_root: Path, chunk: list[dict],
+                 failed: Optional[dict] = None) -> dict:
+        """One AI call for `chunk`: the oldest waiting messages, or those of the set-aside batch `failed`."""
+        vault.sync_tasks(g)
+        open_ids = [t["id"] for t in g.get("tasks", []) if not t.get("done")]
+        problem, parsed = None, {}
+        try:
+            reply = self.complete_fn(SYSTEM_PROMPT, build_prompt(g, chunk, vault.tz, output_lang=vault.lang))
+            sentence = service_problem(reply)
+            if sentence:
+                raise ServiceProblem(sentence)
+            try:
+                parsed = parse_result(reply, len(chunk), open_ids)
+            except ValueError as exc:
+                raise UnreadableAnswer(localefmt.chu("AI trả lời sai khuôn", "the AI's answer was not in the agreed form")
+                                       + f": {exc}") from exc
+        except Exception as exc:
+            problem = exc
+        if problem is not None:
+            return self._note_failure(g, problem, chunk, failed)
+
+        # Persist pending_batch BEFORE writing vault notes so a crash mid-write resumes cleanly.
+        batch_id = short_id(f"{g['key']}|{chunk[0]['id']}|{chunk[-1]['id']}|{len(chunk)}", 12)
+        g["pending_batch"] = {"id": batch_id, "messages": chunk, "result": parsed}
+        if failed is None:
+            self._remove_pending(g, chunk)
+        else:
+            g["failed_batches"] = [f for f in g["failed_batches"] if f is not failed]
+        self.store.save_state()
+        self._archive(cfg_entry, g, vault, brain_root)      # a message may have been recalled while the AI was working
+        self._finish_batch(g, vault, brain_root)
+        return {"ok": True, "distilled": len(chunk)}
 
     def sync_group(self, cfg_entry: dict, *, force_distill: bool = False) -> dict:
         """Archive all unread messages for one group, then distill if due or forced."""
+        g = self.store.ensure_group_state(cfg_entry)
+        self._check_is_group(cfg_entry, g)
         brain_root = self.resolve_brain_root(cfg_entry.get("brain") or "")
         if not brain_root:
             raise RuntimeError(localefmt.chu("không thấy thư mục bộ não đích", "the target brain folder is missing"))
 
-        g = self.store.ensure_group_state(cfg_entry)
         vault = self._vault(brain_root)
         vault.note_for(g, self.store.state)
         if g.get("brain_root") != str(brain_root):
@@ -208,17 +370,17 @@ class GroupBrainEngine:
                 g["tasks"], g["topics"], g["note_created"] = [], [], False
             g["brain_root"] = str(brain_root)
 
-        # 1. Resume any interrupted batch before reading new batches (crash-safe idempotency)
-        if g.get("pending_batch"):
-            self._finish_batch(g, vault)
-            self._commit_vault(brain_root, vault, f"toha-brain: resume batch for {g['note']}")
-
-        # 2. Archive everything new. No AI is needed for this part.
+        # 1. Archive everything new, recalls included. No AI is needed for this part.
         vault.touched.clear()
-        archived = self._archive_new(cfg_entry, g, vault)
+        self._sweep_old_recalls(cfg_entry, g, vault)
         if vault.touched:
             vault.write_home(self.store.state, self._is_tracked, self.clock())
-            self._commit_vault(brain_root, vault, f"toha-brain: archive {archived} messages for {g['note']}")
+            self._commit_vault(brain_root, vault, f"toha-brain: remove recalled messages for {g['note']}")
+        archived = self._archive(cfg_entry, g, vault, brain_root)
+
+        # 2. Write an answer the last run saved but did not finish writing (crash-safe idempotency)
+        if g.get("pending_batch"):
+            self._finish_batch(g, vault, brain_root)
 
         if g.get("last_error") and not g.get("fail_count"):
             g["last_error"] = ""      # the folder trouble of an earlier round is over
@@ -226,42 +388,32 @@ class GroupBrainEngine:
 
         # 3. Distill when enough is waiting (never call AI when nothing is)
         pending = g.get("pending_messages") or []
-        idle = {"ok": True, "archived": archived, "distilled": 0}
-        if not pending:
-            return idle
+        done = {"ok": True, "archived": archived, "distilled": 0}
         batch_size = max(1, int(self.store.config.get("batch_size") or 40))
         batch_sec = max(60, int(self.store.config.get("batch_minutes") or 15) * 60)
+        due = bool(pending) and (force_distill or len(pending) >= batch_size
+                                 or self.clock() - float(pending[0].get("ts") or self.clock()) >= batch_sec)
+        set_aside = [f for f in g.get("failed_batches") or []
+                     if force_distill or (f.get("tries", 0) < 2 and self.clock() - f["at"] >= SET_ASIDE_RETRY_SECONDS)]
+        if not due and not set_aside:
+            return done
         if not force_distill:
-            oldest = float(pending[0].get("ts") or self.clock())
-            if len(pending) < batch_size and (self.clock() - oldest) < batch_sec:
-                return idle
             if self.clock() < float(g.get("retry_at") or 0):
-                return {**idle, "waiting": "retry"}
+                return {**done, "waiting": "retry"}
             if self.ai_paused and self.ai_paused():
-                return {**idle, "waiting": "plan"}
-
-        vault.sync_tasks(g)
-        chunk = pending[:batch_size]
-        open_ids = [t["id"] for t in g.get("tasks", []) if not t.get("done")]
-        try:
-            reply = self.complete_fn(SYSTEM_PROMPT, build_prompt(g, chunk, vault.tz, output_lang=vault.lang))
-            try:
-                parsed = parse_result(reply, len(chunk), open_ids)
-            except ValueError as exc:
-                raise UnreadableAnswer(localefmt.chu("AI trả lời sai khuôn", "the AI's answer was not in the agreed form")
-                                       + f": {exc}") from exc
-        except Exception as exc:
-            return {**self._note_failure(g, exc, pending, chunk), "archived": archived}
-
-        # Persist pending_batch BEFORE writing vault notes so a crash mid-write resumes cleanly.
-        batch_id = short_id(f"{g['key']}|{chunk[0]['id']}|{chunk[-1]['id']}|{len(chunk)}", 12)
-        g["pending_batch"] = {"id": batch_id, "messages": chunk, "result": parsed}
-        g["pending_messages"] = pending[len(chunk):]
-        self.store.save_state()
-        vault.touched.clear()
-        self._finish_batch(g, vault)
-        self._commit_vault(brain_root, vault, f"toha-brain: distill {len(chunk)} messages for {g['note']}")
-        return {"ok": True, "archived": archived, "distilled": len(chunk)}
+                return {**done, "waiting": "plan"}
+        if due:
+            done = {**done, **self._distill(cfg_entry, g, vault, brain_root, pending[:batch_size])}
+            if not done["ok"]:
+                return done
+        for failed in set_aside if force_distill else set_aside[:1]:
+            if not any(f is failed for f in g["failed_batches"]):
+                continue        # rewritten by a recall that arrived meanwhile: next round
+            res = self._distill(cfg_entry, g, vault, brain_root, failed["messages"], failed)
+            done["distilled"] += res["distilled"]
+            if not res["ok"]:
+                return {**done, "ok": False, "error": res["error"]}
+        return done
 
     def tick(self, *, force_distill: bool = False, only_key: str = "") -> dict:
         if not self._busy.acquire(blocking=False):

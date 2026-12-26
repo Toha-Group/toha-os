@@ -158,6 +158,8 @@ class GroupBrainStore:
                     "topics": [],
                     "pending_messages": [],
                     "pending_batch": None,
+                    "failed_batches": [],
+                    "recall_swept": True,       # nothing written by an older version to clean up
                 }
                 groups[key] = g
             else:

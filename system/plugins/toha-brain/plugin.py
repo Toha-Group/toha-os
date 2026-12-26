@@ -122,6 +122,7 @@ def _http_status(request, ctx):
     rows = []
     for key, item in merged.items():
         cfg, st = configs.get(key) or {}, states.get(key) or {}
+        failed = st.get("failed_batches") or []
         rows.append({
             **item,
             "channel_label": conversations.channel_label(item["channel"]),
@@ -129,6 +130,8 @@ def _http_status(request, ctx):
             "brain": cfg.get("brain") or (brains[0]["id"] if brains else ""),
             "message_count": int(st.get("message_count") or 0),
             "pending": len(st.get("pending_messages") or []),
+            "failed": sum(len(f["messages"]) for f in failed),
+            "failed_error": failed[-1]["error"] if failed else "",
             "last_distilled_at": float(st.get("last_distilled_at") or 0.0),
             "last_error": str(st.get("last_error") or ""),
             "retry_at": float(st.get("retry_at") or 0.0),
@@ -153,7 +156,11 @@ def _save_group(body: dict) -> dict:
     enabled = body.get("enabled") is True
     if not channel or not chat:
         return {"ok": False, "error": "channel and chat_id are required"}
-    if tb_runtime.brain_root(brain) is None:
+    # Turning a group off always works, also when its brain or its chat is gone.
+    if enabled and not tb_runtime.is_group(channel, account, chat):
+        return {"ok": False, "error": localefmt.chu("Bộ não nhóm chỉ ghi nhóm chat có trong hộp thư của tài khoản này",
+                                                    "Group Brain only archives group chats in this account's inbox")}
+    if enabled and tb_runtime.brain_root(brain) is None:
         return {"ok": False, "error": localefmt.chu("Không thấy bộ não này", "This brain does not exist")}
     store = tb_runtime.shared().store
     accepted = body.get("accept_zalo_risk") is True

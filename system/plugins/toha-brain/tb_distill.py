@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Iterable
 
 from tb_text import local_time, redact
@@ -84,6 +85,44 @@ def _clean_refs(value: object, message_count: int) -> list[int]:
     return out
 
 
+_LIST_KEYS = (("decisions", "quyet_dinh"), ("tasks", "cong_viec"), ("knowledge", "kien_thuc"), ("customers", "khach_hang"),
+              ("questions", "cau_hoi"), ("done_tasks", "viec_da_xong"))
+_SUMMARY_KEYS = ("summary", "tom_tat")
+
+
+# What an AI service writes instead of an answer when the account, the plan or the service is the problem.
+_SERVICE_RE = re.compile(
+    r"quota|rate.?limit|usage limit|(?:hit|reached) (?:your|the) .{0,20}limit|too many requests|overloaded|credit balance|"
+    r"unavailable|try again later|log ?in|sign ?in|authenticat|unauthori[sz]ed|api key|hết hạn mức|quá tải|đăng nhập", re.IGNORECASE)
+
+
+def service_problem(reply: str) -> str:
+    """The sentence an AI service sent in place of an answer, "" when `reply` is something else."""
+    text = str(reply or "").strip()
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return text[:200] if len(text) <= 600 and "{" not in text and _SERVICE_RE.search(text) else ""
+    if isinstance(data, dict) and data.get("error"):
+        return str(data["error"])[:200]
+    return ""
+
+
+def _check_form(data: dict) -> None:
+    """Refuse JSON that is not our answer: `{}` or `{"error": ...}` would otherwise count as "nothing worth noting" and
+    the messages would be ticked off without anyone having read them."""
+    known = [k for k in (*_SUMMARY_KEYS, *(k for pair in _LIST_KEYS for k in pair)) if k in data]
+    if not known:
+        raise ValueError("Model JSON has none of the agreed fields")
+    for key in known:
+        value = data[key]
+        if key in _SUMMARY_KEYS:
+            if value is not None and not isinstance(value, str):
+                raise ValueError(f"Model JSON field {key} must be a string")
+        elif value is not None and (not isinstance(value, list) or any(not isinstance(row, dict) for row in value)):
+            raise ValueError(f"Model JSON field {key} must be a list of objects")
+
+
 def parse_result(text: str, message_count: int, open_task_ids: Iterable[str]) -> dict:
     """Parse and validate model JSON, dropping every item lacking a valid source message reference."""
     raw = str(text or "")
@@ -97,6 +136,7 @@ def parse_result(text: str, message_count: int, open_task_ids: Iterable[str]) ->
         raise ValueError(f"Model returned invalid JSON: {exc}") from exc
     if not isinstance(data, dict):
         raise ValueError("Model JSON root must be an object")
+    _check_form(data)
 
     summary = _clean_str(data.get("summary") or data.get("tom_tat"), 2000)
     def _extract(keys: tuple[str, ...], mapper):

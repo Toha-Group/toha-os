@@ -1160,6 +1160,59 @@ def messages_after(channel: str, account_id: str, external_chat_id: str, after_i
         return []
 
 
+def chat_type_of(channel: str, account_id: str, external_chat_id: str) -> str:
+    """"group" or "private" for a chat of this account, "" when the inbox has no such chat. Raises when it cannot be read:
+    the caller decides on it whether a chat may be copied elsewhere, and "unknown" must not look like an answer."""
+    with _lock:
+        r = _conn().execute("SELECT chat_type FROM conversations WHERE channel_account_id=? AND external_chat_id=? LIMIT 1",
+                            (_tai_khoan_id(channel, account_id), str(external_chat_id))).fetchone()
+    return str(r["chat_type"]) if r else ""
+
+
+def empty_recalled(channel: str, account_id: str, external_chat_id: str, external_ids: List[str]) -> int:
+    """Empty the messages of ONE chat that were recalled on the channel: their text and metadata, their quote inside
+    replies, and the preview in the chat list. The rows stay, so counts and the read cursor do not move. Returns how many
+    messages were emptied. Called for the groups Group Brain archives; other chats keep what the owner received."""
+    ids = {str(i) for i in external_ids if str(i or "").strip()}
+    if not ids:
+        return 0
+    import localefmt
+    notice = localefmt.chu("Tin nhắn đã được thu hồi", "Message recalled")
+    with _lock:
+        db = _conn()
+        rows = db.execute(
+            "SELECT m.id, m.external_message_id, m.text, m.metadata_json, m.conversation_id FROM messages m"
+            " JOIN conversations c ON c.id=m.conversation_id WHERE c.channel_account_id=? AND c.external_chat_id=?",
+            (_tai_khoan_id(channel, account_id), str(external_chat_id))).fetchall()
+        gone = [r for r in rows if r["external_message_id"] in ids and '"revoked": true' not in r["metadata_json"]
+                and '"revoked":true' not in r["metadata_json"]]
+        said = {r["text"].strip() for r in gone if len(r["text"].strip()) >= 5}
+        db.execute("BEGIN")
+        try:
+            for r in gone:
+                db.execute("UPDATE messages SET text=?, message_type='text', metadata_json=? WHERE id=?",
+                           (notice, _json({"revoked": True}), r["id"]))
+                preview = r["text"].strip().replace("\n", " ")[:200]
+                if preview:
+                    db.execute("UPDATE conversations SET last_message=? WHERE id=? AND last_message=?",
+                               (notice, r["conversation_id"], preview))
+            for r in rows:
+                meta = _loads(r["metadata_json"], {})
+                quoted = meta.get("replyTo") if isinstance(meta, dict) else None
+                if not isinstance(quoted, dict) or r["external_message_id"] in ids or not quoted.get("text"):
+                    continue
+                target = str(quoted.get("msgId") or quoted.get("globalMsgId") or quoted.get("id") or "")
+                if target in ids or str(quoted["text"]).strip() in said:
+                    meta["replyTo"] = {k: v for k, v in quoted.items() if k in ("msgId", "globalMsgId", "id", "senderId", "senderName")}
+                    meta["replyTo"]["text"] = notice
+                    db.execute("UPDATE messages SET metadata_json=? WHERE id=?", (_json(meta), r["id"]))
+            db.execute("COMMIT")
+        except Exception:
+            db.execute("ROLLBACK")
+            raise
+    return len(gone)
+
+
 def tin_theo_id(channel: str, account_id: str, external_chat_id: str, external_message_id: str) -> dict:
     """ONE stored message of a chat by the channel's own message id, `metadata` already parsed; {} if absent.
 

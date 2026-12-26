@@ -72,13 +72,28 @@ def _messages_after(channel: str, account_id: str, chat_id: str, after_id: int, 
     return conversations.messages_after(channel, account_id, chat_id, after_id, limit=limit)
 
 
+def is_group(channel: str, account_id: str, chat_id: str) -> Optional[bool]:
+    """Whether the inbox knows this chat of this account as a group. None: it does not know the chat."""
+    import conversations
+    kind = conversations.chat_type_of(channel, account_id, chat_id)
+    return kind == "group" if kind else None
+
+
+def _forget(channel: str, account_id: str, chat_id: str, ids: list[str]) -> None:
+    import conversations
+    conversations.empty_recalled(channel, account_id, chat_id, ids)
+
+
 def _commit(root: Path, rel_paths: list[str], message: str) -> None:
     import git_brain
     if not git_brain.is_git_checkout(str(root)):
         return
     with git_brain.BrainLock(str(root), timeout=5.0) as lock:
         if lock.acquired:
-            git_brain.commit_paths(str(root), rel_paths, message)
+            # `git add` refuses the whole list over one path that is neither on disk nor known to git.
+            known = [p for p in rel_paths if (root / p).exists()
+                     or git_brain._git(str(root), "ls-files", "--error-unmatch", "--", p).returncode == 0]
+            git_brain.commit_paths(str(root), known, message)
 
 
 def _ask_ai(system_prompt: str, prompt: str) -> str:
@@ -96,7 +111,7 @@ class Runtime:
         self.store = GroupBrainStore(state_dir() / "plugins-data" / PLUGIN_SLUG)
         self.engine = GroupBrainEngine(self.store, fetch_after=_messages_after, resolve_brain_root=brain_root,
                                        complete_fn=_ask_ai, commit_fn=_commit, get_tz=_timezone, get_lang=note_lang,
-                                       ai_paused=_ai_paused)
+                                       ai_paused=_ai_paused, is_group=is_group, forget_fn=_forget)
         self._lock = threading.Lock()
         self._stop: Optional[threading.Event] = None
         self._wake = threading.Event()

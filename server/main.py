@@ -11243,7 +11243,7 @@ def _do_backup(brain: str = "") -> dict:
     else:
         cfg["backup"]["last_status"] = "✗ " + (res.get("error") or "lỗi")[:150]
     cfg["backup"]["last_report"] = {
-        "ts": time.time(), "ok": bool(res.get("ok")), "pushed": bool(res.get("pushed")),
+        "ts": time.time(), "ok": bool(res.get("ok")), "pushed": bool(res.get("pushed")), "repo_url": b["repo_url"],
         "applied": res.get("applied", 0), "deleted": res.get("deleted", 0),
         "conflicts": (res.get("conflicts") or [])[:20], "restored": bool(res.get("restored")),
         "error": (res.get("error") or "")[:200],

@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 os.environ["TOHA_STATE_DIR"] = tempfile.mkdtemp(prefix="toha-p7-")
+os.environ["BRAINS_DIR"] = tempfile.mkdtemp(prefix="toha-p7-brains-")
 
 import toha_setup_status  # noqa: E402
 
@@ -38,12 +39,22 @@ for rel in ("packaging/windows/before-install.vi.txt", "packaging/windows/before
 guide = (ROOT / "CAI-DAT-CHO-AI.md").read_text(encoding="utf-8")
 check("CAI-DAT-CHO-AI.md documents Group Brain and backup step",
       "Bộ não nhóm" in guide and "GitHub" in guide)
+check("the guide checks the install with an address that still answers once an account exists",
+      "http://localhost:7777/auth/status" in guide and "needs_setup" in guide and "curl -s http://localhost:7777/version" not in guide)
+bootstrap = (ROOT / "packaging/windows/bootstrap.ps1").read_text(encoding="utf-8")
+finish = bootstrap[bootstrap.index("function Finish("):]
+failed_part, done_part = finish[:finish.index("exit $code")].split("} else {")
+check("the Windows log gets the closing line before it is closed",
+      failed_part.index('Err "Cai dat chua xong') < failed_part.index("Stop-Transcript")
+      and done_part.index('Ok "Xong.') < done_part.index("Stop-Transcript"))
 
 # The steps after installing (toha_setup_status): every "done" must be true on the machine, not only in a setting.
 import aux_engine  # noqa: E402
 import claude_cli  # noqa: E402
 import config  # noqa: E402
+import conversations  # noqa: E402
 import localefmt  # noqa: E402
+import plugins_host  # noqa: E402
 import zalo_personal_channel as zalo  # noqa: E402
 
 FRESH = {"model": {"main": {"provider": "anthropic-cli", "model": ""}}, "backup": {"enabled": False, "repo_url": ""}}
@@ -83,11 +94,44 @@ plugin_config = Path(config.STATE_DIR) / "plugins-data" / "toha-brain" / "config
 plugin_config.parent.mkdir(parents=True)
 plugin_config.write_text(json.dumps({"groups": {"g1": {"enabled": False}}}), encoding="utf-8")
 check("Group Brain with every group off: not done", steps(FRESH)["group_brain"] is False)
-plugin_config.write_text(json.dumps({"groups": {"g1": {"enabled": True}}}), encoding="utf-8")
-check("one group on: done", steps(FRESH)["group_brain"] is True)
+
+
+def group_on(brain="Brain Default", chat="-100", **more):
+    entry = {"enabled": True, "channel": "telegram", "account_id": "a", "chat_id": chat, "brain": brain}
+    plugin_config.write_text(json.dumps({**more, "groups": {"g1": entry}}), encoding="utf-8")
+    return steps(FRESH)["group_brain"]
+
+
+(Path(os.environ["BRAINS_DIR"]) / "Brain Default").mkdir(parents=True, exist_ok=True)
+for chat, kind in (("-100", "group"), ("55", "private")):
+    conversations.ghi_su_kien({"channel": "telegram", "account_id": "a", "external_chat_id": chat, "chat_type": kind,
+                               "external_message_id": "1", "sender_type": "customer", "sender_id": "u", "text": "x"})
+check("one group on: done", group_on() is True)
+check("...with the default brain left unnamed: done", group_on(brain="") is True)
+check("...but Group Brain itself switched off: not done", group_on(enabled=False) is False)
+check("...but its brain folder is gone: not done", group_on(brain="Khong Con") is False)
+check("...a name that leaves the brains folder: not done", group_on(brain="..") is False)
+check("...but the chat is a private one: not done", group_on(chat="55") is False)
+plugins_host.set_enabled("toha-brain", False)
+check("...but the plugin is off: not done", group_on() is False)
+plugins_host.set_enabled("toha-brain", True)
+check("the plugin on again: done", group_on() is True)
 
 linked = {"enabled": True, "repo_url": "https://github.com/example/notes.git", "token": "test-value"}
-check("backup linked and on: done", steps({**FRESH, "backup": linked})["backup"] is True)
+def backup_item(**more):
+    return next(it for it in toha_setup_status.evaluate({**FRESH, "backup": {**linked, **more}})["items"] if it["id"] == "backup")
+
+
+OK_REPORT = {"ok": True, "repo_url": linked["repo_url"]}
+check("backup linked but nothing sent yet: not done, and the hint says it waits for the first run",
+      backup_item()["done"] is False and backup_item()["hint"] != toha_setup_status.evaluate(FRESH)["items"][3]["hint"], backup_item())
+check("the last backup reached GitHub: done", backup_item(last_report=OK_REPORT)["done"] is True)
+failed_backup = backup_item(repo_url="abc", last_report={"ok": False, "repo_url": "abc", "error": "không thấy repo"})
+check("a repository that does not exist: not done, and the hint says why",
+      failed_backup["done"] is False and "không thấy repo" in failed_backup["hint"], failed_backup)
+check("the address changed after the last good backup: not done", backup_item(repo_url="https://github.com/example/other",
+                                                                          last_report=OK_REPORT)["done"] is False)
+linked["last_report"] = OK_REPORT
 check("backup linked but switched off: not done", steps({**FRESH, "backup": {**linked, "enabled": False}})["backup"] is False)
 
 

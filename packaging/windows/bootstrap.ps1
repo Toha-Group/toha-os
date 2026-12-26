@@ -96,17 +96,19 @@ function Invoke-Capped {
   return $code
 }
 
+# Every line comes before Stop-Transcript: an AI doing the install reads the log file and looks for the closing line.
 function Finish($code) {
-  if ($LogFile) { try { Stop-Transcript | Out-Null } catch { } }
   if ($code -ne 0) {
     Line ""
     Err "Cai dat chua xong. Doc cac dong mau do o tren de biet thieu gi."
     if ($LogFile) { Line "    Nhat ky: $LogFile" }
     Line "    Sua xong thi chay lai TohaOS-Setup.exe, cac buoc da xong se duoc bo qua."
+    if ($LogFile) { try { Stop-Transcript | Out-Null } catch { } }
     if (-not $NoPause) { Read-Host "Nhan Enter de dong cua so nay" | Out-Null }
   } else {
     Line ""
     Ok "Xong. Lan sau mo TOHA bang bieu tuong TOHA OS tren Desktop hoac Start menu."
+    if ($LogFile) { try { Stop-Transcript | Out-Null } catch { } }
     if (-not $NoPause) { Start-Sleep -Seconds 3 }
   }
   exit $code

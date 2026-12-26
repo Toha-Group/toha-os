@@ -43,14 +43,64 @@ def _group_brain_ready(settings: dict) -> bool:
     path = Path(config.STATE_DIR) / "plugins-data" / "toha-brain" / "config.json"
     if not path.is_file():
         return False
-    groups = json.loads(path.read_text(encoding="utf-8")).get("groups") or {}
-    return any(g.get("enabled") for g in groups.values())
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    if not saved.get("enabled", True) or not _plugin_on("toha-brain"):
+        return False
+    return any(g.get("enabled") and _brain_exists(str(g.get("brain") or "")) and _is_group(g)
+               for g in (saved.get("groups") or {}).values())
 
 
-def _backup_ready(settings: dict) -> bool:
+def _plugin_on(slug: str) -> bool:
+    import plugins_host
+    return any(p.get("slug") == slug and p.get("enabled") for p in plugins_host.describe())
+
+
+def _brain_exists(name: str) -> bool:
+    """The rule of the plugin's `tb_runtime.brain_root`: a folder right inside BRAINS_DIR, "" is the default brain."""
+    import default_brain
+    base = default_brain.brains_dir_from_env()
+    if not name:
+        return default_brain.path(base).is_dir()
+    return any(d.name == name and d.is_dir() for d in base.iterdir()) and not name.startswith(".")
+
+
+def _is_group(entry: dict) -> bool:
+    import conversations
+    return conversations.chat_type_of(str(entry.get("channel") or ""), str(entry.get("account_id") or ""),
+                                      str(entry.get("chat_id") or "")) == "group"
+
+
+def _backup_linked(settings: dict) -> bool:
     import backup_github
     backup = settings.get("backup") or {}
     return bool(backup.get("enabled")) and backup_github.ready(backup)
+
+
+def _backup_report(settings: dict) -> dict:
+    """The last sync with the repository chosen now, {} when it has not run. Read from the settings: drawing the page
+    never calls GitHub."""
+    backup = settings.get("backup") or {}
+    report = backup.get("last_report") or {}
+    same = report.get("repo_url", backup.get("repo_url")) == backup.get("repo_url")     # 1.0.1 did not note the address
+    return report if same else {}
+
+
+def _backup_ready(settings: dict) -> bool:
+    """Done means the notes really reached GitHub, not that an address was typed in."""
+    return _backup_linked(settings) and _backup_report(settings).get("ok") is True
+
+
+def _backup_hint(settings: dict) -> str:
+    """What is missing once a repository is chosen, "" before that."""
+    if not _check(_backup_linked, settings):
+        return ""
+    error = str(_backup_report(settings).get("error") or "")
+    if error:
+        return localefmt.chu(f"Lần sao lưu gần nhất bị lỗi: {error}. Xem lại ở trang Tự học.",
+                             f"The last backup failed: {error}. Check it on the Self-learning page.")
+    return localefmt.chu("Đã chọn repo nhưng chưa sao lưu lần nào. Chờ lần chạy đầu, hoặc bấm đồng bộ ở trang Tự học.",
+                         "A repository is chosen but nothing has been backed up yet. Wait for the first run, or press sync "
+                         "on the Self-learning page.")
 
 
 def _check(probe, settings: dict) -> bool:
@@ -83,7 +133,7 @@ def evaluate(settings: Optional[dict] = None) -> dict:
                    "Turn on at least one group in the list below to write it into Obsidian.")},
         {"id": "backup", "done": _check(_backup_ready, settings),
          "title": t("Sao lưu bộ não", "Back up your brain"),
-         "hint": t("Ghi chú chỉ nằm trên máy này. Vào trang Tự học, bật sao lưu lên một repo GitHub riêng tư.",
+         "hint": _backup_hint(settings) or t("Ghi chú chỉ nằm trên máy này. Vào trang Tự học, bật sao lưu lên một repo GitHub riêng tư.",
                    "Your notes exist only on this machine. Open the Self-learning page and turn on backup to a private "
                    "GitHub repository.")},
     ]

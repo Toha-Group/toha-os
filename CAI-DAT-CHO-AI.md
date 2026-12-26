@@ -24,8 +24,8 @@ Windows (PowerShell):
 [Environment]::OSVersion.Version; Get-PSDrive C | Select-Object Free; Test-Path "$env:USERPROFILE\TohaOS"; Get-NetTCPConnection -LocalPort 7777 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Get-Process -Id $_.OwningProcess }
 ```
 
-- Đã có thư mục `TohaOS`: đây là bản đã cài. Không xoá, không cài đè. Dữ liệu của người dùng nằm trong đó. Chạy lại lệnh ở Bước 2 là an toàn, các bước đã xong sẽ được bỏ qua.
-- Cổng 7777 đang có chương trình khác không phải TOHA OS: dừng lại, nói tên chương trình cho người dùng và hỏi. Trên Windows bộ cài sẽ tắt chương trình đang giữ cổng này.
+- Đã có thư mục `TohaOS`: máy đã cài, hoặc lần cài trước bị dở. Hỏi app bằng lệnh ở Bước 3: có trả lời là đã cài và đang chạy, chỉ cần mở lên cho người dùng, không cài lại. Không trả lời thì làm Bước 2 để cài nốt và bật lên. Không xoá, không cài đè. Dữ liệu của người dùng nằm trong đó. Chạy lại lệnh ở Bước 2 là an toàn, các bước đã xong sẽ được bỏ qua.
+- Cổng 7777 đang có chương trình khác không phải TOHA OS: dừng lại, nói tên chương trình cho người dùng và hỏi. Trên Windows bộ cài sẽ tắt chương trình đang giữ cổng này mà không hỏi, nên chưa được người dùng đồng ý thì chưa chạy Bước 2.
 - Ổ đĩa còn dưới 5 GB: nói người dùng dọn bớt trước.
 
 ## Bước 2. Cài
@@ -52,7 +52,7 @@ Trong lúc chờ, báo trước cho người dùng:
 - Mac: nếu hiện hộp thoại "Command Line Tools", bấm **Install (Cài đặt)** rồi **Agree (Đồng ý)**. Phần này có thể mất 5 đến 45 phút.
 - Windows: nếu hiện bảng hỏi quyền, bấm **Yes (Có)**.
 
-Nhật ký có dòng `Xong.` là cài xong. Có dòng `[LOI]` thì xem mục "Khi bị lỗi".
+Nhật ký có dòng `Xong.` là bộ cài đã chạy hết. Có dòng `[LOI]` thì xem mục "Khi bị lỗi". Không thấy dòng nào mà nhật ký đã ngừng thêm chữ thì xem 40 dòng cuối, rồi làm Bước 3. Bước 3 mới cho biết app chạy được hay chưa.
 
 Windows cần thêm một lệnh để bật (Mac tự bật):
 
@@ -65,10 +65,19 @@ Máy chủ Linux: `git clone https://github.com/toha-group/toha-os.git toha-os &
 ## Bước 3. Tự kiểm tra trước khi báo xong
 
 ```bash
-curl -s http://localhost:7777/version
+curl -s http://localhost:7777/auth/status
 ```
 
-(Windows: `curl.exe -s http://localhost:7777/version`.) Phải trả về phiên bản. Chờ tối đa hai phút sau khi cài xong. Chưa trả lời thì chưa được nói là đã cài xong.
+(Windows: `curl.exe -s http://localhost:7777/auth/status`.) Chờ tối đa hai phút sau khi cài xong, rồi đọc câu trả lời:
+
+| Trả về | Nghĩa là |
+|---|---|
+| Có `"needs_setup":true` | Cài xong, chưa đặt tài khoản. Sang Bước 4 |
+| Có `"needs_setup":false` | App đang chạy và đã có tài khoản từ trước. Mở lên cho người dùng tự đăng nhập, bỏ qua phần tạo tài khoản ở Bước 4 |
+| Trả lời khác, không có `needs_setup` | Chương trình khác đang giữ cổng 7777. Nói tên chương trình đó và hỏi người dùng |
+| Không trả lời | App chưa chạy, chưa được nói là đã cài xong. Xem mục "Khi bị lỗi" |
+
+Đừng dùng `/version` để kiểm tra: máy đã có tài khoản thì địa chỉ đó đòi đăng nhập.
 
 ## Bước 4. Chỉ người dùng làm tiếp
 

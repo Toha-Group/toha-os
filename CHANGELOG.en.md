@@ -4,6 +4,29 @@
 
 Newest release first. You can also read it inside the app under **Settings → Updates**.
 
+## [1.0.3] - 2026-12-27
+### Added
+- **Connect an Obsidian vault you already have.** Open the brain picker, press the button to connect an existing Obsidian vault, then tick each folder the customer bot may read. It does not read a folder you did not tick.
+- **Group profile and your instructions.** TOHA writes down what a group is for, who does what and what is unclear. You can type instructions for each group, and they always beat what TOHA wrote by itself.
+- **The bot asks the owner when it is stuck (off by default).** It waits for you to approve the answer before sending it.
+- **Reading files sent to a group (off by default).** Tick it per personal Zalo group to let the AI read PDF, Word, Excel and CSV files. A file that speaks of passwords, codes or keys is skipped. A file that could not be read is named under "Open questions" of the group.
+- **Reminders for tasks that are nearly due.** A task with a deadline is mentioned the day before, on the day, and once when it is overdue. The reminder goes to your TOHA bell, and to your Telegram if connected, never into the group.
+### Security
+- **The bot that answers customers can no longer read internal group notes** when both share one brain. Update if you have a customer bot and have turned on Group Brain.
+- **More ways of sending passwords and OTP codes are hidden.** This covers two people sending codes at the same time, a code inside a sentence, a code sent again after a mistake, and sentences such as "the switchboard sent … to the customer's account to sign in".
+- **Older notes are checked again once after the update.** Codes left in the notes and the waiting messages of Group Brain are hidden. The Group Brain page shows how many lines were hidden and where you should look yourself. What was already sent to the AI, backups and older Git history cannot be taken back, so change any password that was ever sent in a group.
+- **A bot answer that contains a key or a token is held back** and not sent.
+### Fixed
+- **Ordinary numbers are no longer hidden by mistake.** Prices, order codes, account numbers, phone numbers and the Vietnamese short words "mk" and "pass" stay, also in the same message as an OTP code.
+- **When part of an AI answer is broken, TOHA asks once more** and keeps the good part. Tasks the AI made up are not written.
+- **A task that comes back after it was done is written as a new task.**
+- **A message edited on Telegram** changes in the Inbox and the notes too.
+- **What the bot itself says no longer becomes knowledge of the group.**
+- **A reminder the bell could not save no longer counts as given.** TOHA tries again after 10 minutes, and Telegram does not get the same reminder twice.
+- **When the settings file of Group Brain is locked or broken,** TOHA uses the spare copy and keeps your list of groups.
+- **Two accounts with the same group id** no longer read each other's group when searching.
+- **Steps after installing:** after you change where the backup goes, it shows done only when a new backup has succeeded.
+
 ## [1.0.2] - 2026-12-26
 ### Security
 - **Passwords and OTP codes split over several messages are hidden too.** In 1.0.1, sending "OTP" and then the code in the next message let the code into the notes. Forms such as `access_token`, `client_secret` and `DB_PASSWORD` are now hidden as well. Update if you have turned on Group Brain.

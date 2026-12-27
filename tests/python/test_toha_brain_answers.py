@@ -103,6 +103,10 @@ bad = {
     "a finished task nobody listed": '{"done_tasks": [{"id": "v-000000000f", "source": [1]}]}',
     "a list of strings": '{"decisions": ["chốt giá"]}',
     "no known field": '{"viec": []}',
+    "null and nothing else": '{"summary": null}',
+    "a text that is true": '{"tasks": [{"text": true, "source": [1]}]}',
+    "a text that is a number": '{"decisions": [{"text": 12, "source": [1]}]}',
+    "a customer's name that is a number": '{"customers": [{"name": 12, "text": "đang nợ", "source": [1]}]}',
 }
 for n, (name, reply) in enumerate(bad.items()):
     chat = f"-1{n:02d}"
@@ -115,7 +119,8 @@ for n, (name, reply) in enumerate(bad.items()):
           len(g["pending_messages"]) == 1 and not g.get("pending_batch") and g["last_error"] and not g.get("last_distilled_at"), g["last_error"])
     check(f"H4.1 {name}: the next try waits its time", g["retry_at"] > clock[0] and tick(force=False) == [])
     on(chat, enabled=False)
-for name, reply in (("nothing worth noting", '{"summary": "", "decisions": []}'), ("only empty lists", '{"tasks": [], "done_tasks": []}')):
+for name, reply in (("nothing worth noting", '{"summary": "", "decisions": []}'), ("only empty lists", '{"tasks": [], "done_tasks": []}'),
+                    ("null beside an empty list", '{"summary": null, "tasks": []}')):
     chat = "-2" + str(len(name))
     say(chat, "Chào cả nhà")
     on(chat)
@@ -175,6 +180,16 @@ calls = len(asked)
 tick()
 check("H4.1 ...bad again: the good part is noted once, the bad part never, and the AI is left alone",
       tasks().count("In hợp đồng") == 1 and "Việc lạc" not in tasks() and not state("-33")["pending_messages"] and len(asked) == calls)
+
+say("-34", "Lan in hợp đồng, Nam gọi khách")
+on("-34")
+answers[:] = [json.dumps({"summary": "Chia việc", "tasks": [{"text": "In tờ rơi", "owner": True, "due": 3, "source": [1]}, {"text": True, "source": [1]}]})]
+tick()
+clock[0] += 5 * 3600
+tick()
+noted = {t["text"]: (t["owner"], t["due"]) for t in state("-34")["tasks"]}
+check("H4.1 a right item beside one of the wrong kind: only the right one is noted, without the owner and day that are no text",
+      noted == {"In tờ rơi": ("", "")} and "True" not in tasks(), noted)
 
 # ---- H5 one group id under two accounts ----
 answers[:] = ['{"summary": ""}']

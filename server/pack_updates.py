@@ -154,6 +154,8 @@ def notify(updates: List[dict]) -> Optional[dict]:
                      dedup=DEDUP + ",".join(sorted(f"{u['id']}@{u['to']}" for u in fresh)),
                      group=dec["group"], level=dec["level"], sig=dec["sig"], filtered=dec["verdict"] != "loud",
                      why=dec["why"])
+    if item.get("unsaved"):
+        return None         # not in the bell: the next check tells it
     told.update({u["id"]: u["to"] for u in fresh})
     _save(told)
     return item

@@ -122,6 +122,8 @@ def notify(user_id: str, now: Optional[float] = None) -> Optional[dict]:
         except Exception as e:  # noqa: BLE001
             print(f"[view as] bell: {type(e).__name__}: {e}", file=__import__("sys").stderr)
             return None
+        if item.get("unsaved"):
+            return None
         _mark(user_id, now)
         return None if item.get("duplicate") else item
 

@@ -242,8 +242,8 @@ The **Group Brain** plugin reads the group chats you switch on, keeps the origin
 - **Group profile:** what the group is for, who does what, what is still unclear. A role the AI guessed says so. Bots answering in the group read this profile.
 - **Your instructions:** type them in the group's box, one per line. They always beat what TOHA wrote by itself.
 - **The bot's words never become knowledge:** if the bot quotes a wrong price, that line does not enter the notes. Only what people in the group say counts.
-- **Reading files (off by default):** tick it per personal Zalo group to let the AI read PDF, Word, Excel and CSV files sent there, at most 3 files per AI call and 6,000 characters each. TOHA skips a whole file that speaks of passwords, codes or keys. The text of a file is not kept on its own.
-- **Reminders:** a task with a deadline is mentioned the day before, on the day, and once when it is overdue, after 8 in the morning. The reminder goes to your TOHA bell, **never** into the group. Tick the task in Obsidian and TOHA stops. The AI reads the date from the messages, so the reminder quotes the group's own words for you to compare.
+- **Reading files (off by default):** tick it per personal Zalo group to let the AI read PDF, Word, Excel and CSV files sent there, at most 3 files per AI call and 6,000 characters each; when more are sent, TOHA makes further calls until all are read. TOHA skips a whole file that speaks of passwords, codes or keys. A file that was skipped or could not be read is named under **Open questions** of the group. The text of a file is not kept on its own.
+- **Reminders:** a task with a deadline is mentioned the day before, on the day, and once when it is overdue, after 8 in the morning. The reminder goes to your TOHA bell, **never** into the group. A long list is split, 15 tasks at most per notice. If the bell fails, TOHA tries again after 10 minutes and never reminds you twice. Tick the task in Obsidian and TOHA stops. The AI reads the date from the messages, so the reminder quotes the group's own words for you to compare.
 
 ## INGEST: digesting documents into knowledge
 

@@ -71,9 +71,8 @@ def build_prompt(group: dict, messages: list[dict], tz_name: str, output_lang: s
 
 
 def _clean_str(value: object, max_len: int) -> str:
-    if not isinstance(value, (str, int, float)):
-        return ""
-    return redact(str(value)).strip()[:max_len]
+    """Only what the model wrote as text: `true` or `12` in a text field is a slip, not a task called "True"."""
+    return redact(value).strip()[:max_len] if isinstance(value, str) else ""
 
 
 def _clean_list(value: object) -> list[dict]:
@@ -126,7 +125,7 @@ def _check_form(data: dict) -> None:
     """Refuse JSON that is not our answer: `{}` or `{"error": ...}` would otherwise count as "nothing worth noting" and
     the messages would be ticked off without anyone having read them."""
     known = [k for k in (*_SUMMARY_KEYS, *(k for pair in _LIST_KEYS for k in pair)) if k in data]
-    if not known:
+    if all(data[k] is None for k in known):         # `{"summary": null}` says as little as `{}`
         raise ValueError("Model JSON has none of the agreed fields")
     for key in known:
         value = data[key]

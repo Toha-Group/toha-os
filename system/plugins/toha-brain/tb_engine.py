@@ -25,11 +25,12 @@ SERVICE_RETRY_FIRST_SECONDS = 900.0
 # A batch whose answer cannot be read this many times is set aside, so one odd message never blocks the group. It is
 # kept: tried again by itself once, later, and each time the owner presses "Distill now".
 UNREADABLE_MAX = 5
-MAX_FILES = 3          # documents read in one AI call
+MAX_FILES = 3          # documents read in one AI call; the messages from the next one on go into another call
+REMIND_RETRY_SECONDS = 600.0    # the bell did not take a notice: not every round, still the same morning
 SET_ASIDE_RETRY_SECONDS = 6 * 3600.0
 REMEMBERED_IDS = 2000
 # Raise it when the hiding rules learn something: every group's old messages are then read again (`_clean_old_secrets`).
-HIDING_RULES = 1
+HIDING_RULES = 4
 NAMED_AFTER_SECONDS = 120.0     # "476128", then "mã OTP đó"
 
 
@@ -136,8 +137,9 @@ class GroupBrainEngine:
         fetch_edited: Optional[Callable[[str, str, str, float], list[dict]]] = None,
         clock: Optional[Callable[[], float]] = None,
         owner_says: Optional[Callable[[str, str, str], list[str]]] = None,
-        read_file: Optional[Callable[[str, str, str, str], str]] = None,
-        tell_owner: Optional[Callable[[str], None]] = None,
+        read_file: Optional[Callable[[str, str, str, str], Optional[str]]] = None,
+        tell_owner: Optional[Callable[..., str]] = None,
+        notice_filed: Optional[Callable[[str], bool]] = None,
     ):
         self.store = store
         self.fetch_after = fetch_after
@@ -151,8 +153,9 @@ class GroupBrainEngine:
         self.forget_fn = forget_fn      # empties recalled messages in the inbox
         self.fetch_edited = fetch_edited    # messages edited in the chat after a moment, the oldest edit first
         self.clock = clock or time.time
-        self.read_file = read_file          # the text of a document sent in a group, "" when it cannot or must not be read
-        self.tell_owner = tell_owner        # a notice in the app's bell
+        self.read_file = read_file          # the text of a document sent in a group, "" when it cannot be read, None when it is none
+        self.tell_owner = tell_owner        # a notice for the owner, see server/group_brain_bridge.py
+        self.notice_filed = notice_filed    # whether the bell has the notice of this key
         self.owner_says = owner_says        # what the owner says about a group, in the owner's own words
         self._busy = threading.Lock()
 
@@ -469,7 +472,11 @@ class GroupBrainEngine:
         unreadable = isinstance(exc, UnreadableAnswer)
         tries = int(g.get("fail_count") or 0) + 1
         if unreadable and failed is not None:
-            failed.update(error=error, at=self.clock(), tries=int(failed.get("tries") or 0) + 1)
+            asked = {m["id"] for m in chunk}
+            rest = [m for m in failed["messages"] if m["id"] not in asked]
+            failed.update(messages=chunk, error=error, at=self.clock(), tries=int(failed.get("tries") or 0) + 1)
+            if rest:        # not sent this time, so not tried; it waits as long, the next answer may be as bad
+                g["failed_batches"].append({**failed, "messages": rest, "tries": 0})
         else:
             g["fail_count"], g["last_error"] = tries, error
             first = SERVICE_RETRY_FIRST_SECONDS if isinstance(exc, ServiceProblem) else RETRY_FIRST_SECONDS
@@ -505,63 +512,147 @@ class GroupBrainEngine:
                                              "This is a private chat, Group Brain only archives group chats. Turn this row off."))
         raise RuntimeError(localefmt.chu("Không thấy nhóm này trong hộp thư", "This group is not in the inbox"))
 
-    def _files_of(self, cfg_entry: dict, chunk: list[dict]) -> dict:
-        """{message id: text} of the documents in `chunk`, for a group whose files the owner lets Group Brain read. They
-        are fetched for this one AI call and kept nowhere: a recalled one is already gone from the inbox."""
+    def _files_of(self, cfg_entry: dict, chunk: list[dict]) -> tuple[dict, dict, int]:
+        """The documents in `chunk`, for a group whose files the owner lets Group Brain read: ({message id: text},
+        {message id: why it was not read}, how many messages of `chunk` this AI call takes). The texts are fetched for
+        this one call and kept nowhere: a recalled one is already gone from the inbox."""
+        texts: dict = {}
+        unread: dict = {}
         if not self.read_file or not cfg_entry.get("read_files"):
-            return {}
-        out: dict = {}
+            return texts, unread, len(chunk)
         labels = tuple(lang["kinds"]["file"] for lang in LABELS.values())
-        for msg in chunk:
-            if len(out) >= MAX_FILES or msg.get("by_bot") or not str(msg.get("text") or "").startswith(labels):
+        for n, msg in enumerate(chunk):
+            if msg.get("by_bot") or not str(msg.get("text") or "").startswith(labels):
                 continue
+            if len(texts) + len(unread) >= MAX_FILES:
+                return texts, unread, n
             try:
                 text = self.read_file(cfg_entry["channel"], cfg_entry["account_id"], cfg_entry["chat_id"], msg["id"])
             except Exception as exc:        # the messages are still worth reading without it
                 _log(f"file not read: {type(exc).__name__}")
+                text = ""
+            if text is None:
                 continue
-            if text and not speaks_of_secrets(f"{msg['text']}\n{text}"):
-                out[msg["id"]] = redact(text)
-        return out
+            if not text.strip():
+                unread[msg["id"]] = "file_failed"
+            elif speaks_of_secrets(f"{msg['text']}\n{text}"):
+                unread[msg["id"]] = "file_secret"
+            else:
+                texts[msg["id"]] = redact(text)
+        return texts, unread, len(chunk)
 
+    @staticmethod
+    def _note_unread(result: dict, chunk: list[dict], unread: dict, vault: GroupBrainVault) -> None:
+        """Name the documents nobody read among the open questions: they leave the notes with their message, like the rest."""
+        label = vault.L["kinds"]["file"]
+        for n, msg in enumerate(chunk, 1):
+            if msg["id"] in unread:
+                name = str(msg["text"]).removeprefix(label).strip()[:120] or label
+                result["questions"].append({"text": vault.L[unread[msg["id"]]].format(name=name), "refs": [n]})
+        if not result["summary"] and result["questions"]:
+            result["summary"] = result["questions"][0]["text"]
+
+    # What the state remembers of the notices to the owner, so that a restart changes nothing ("due_notice"):
+    #   wait_until  no new try before this moment, set before each try and gone once the bell has the notice
+    #   sent        a notice that Telegram took and the bell did not, or whose fate is not known (the app stopped, no
+    #               answer in time), so that Telegram may have it: from then on only its place in the bell is asked for.
+    #               Its key, the day, and its tasks as [group key, task id, due date, stage]
     def _tell_due(self) -> None:
-        """One notice a day at most, to the owner, about the open tasks that are nearly due."""
+        """Tell the owner about the open tasks that are nearly due: once a day, in as many notices as the list needs."""
         if not self.tell_owner or not self.store.config.get("remind", True):
             return
         now = local_time(self.clock(), self.get_tz() if self.get_tz else "Asia/Ho_Chi_Minh")
-        if now["time"] < tb_due.FROM_HOUR or self.store.state.get("reminded_on") == now["date"]:
+        box = self._due_box()
+        # A wait longer than we ever set means that the clock was wrong then.
+        if now["time"] < tb_due.FROM_HOUR or 0 < box["wait_until"] - self.clock() <= REMIND_RETRY_SECONDS:
+            return
+        today, sent = now["date"], box["sent"]
+        if not sent and self.store.state.get("reminded_on") == today:
             return
         groups = [self.store.ensure_group_state(e) for e in (self.store.config.get("groups") or {}).values() if e.get("enabled")]
         for g in groups:        # a box the owner ticked in Obsidian counts
-            if g.get("brain_root") and any(tb_due.stage(t, now["date"]) for t in g.get("tasks") or []):
+            if g.get("brain_root") and any(tb_due.stage(t, today) for t in g.get("tasks") or []):
                 self._vault(Path(g["brain_root"])).sync_tasks(g)
-        found = tb_due.collect(groups, now["date"])[:tb_due.MAX_LINES]
-        if not found:
-            return
+        told = False
+        if sent:
+            if not self._settle_due(sent, groups, today):
+                return
+            told = sent["day"] == today and any(tb_due.is_told(t, s) for s, _g, t in self._sent_tasks(sent, groups))
+        while found := tb_due.collect(groups, today)[:tb_due.MAX_LINES]:
+            if not self._send_due(found, today):
+                return
+            told = True
+        if told:
+            self.store.state["reminded_on"] = today
+            self.store.save_state()
+
+    def _due_box(self) -> dict:
+        box = self.store.state.get("due_notice")
+        box = box if isinstance(box, dict) else {}
+        wait, sent = box.get("wait_until"), box.get("sent")
+        good = isinstance(sent, dict) and isinstance(sent.get("key"), str) and isinstance(sent.get("tasks"), list)
+        return {"wait_until": float(wait) if isinstance(wait, (int, float)) else 0.0,
+                "sent": {"day": "", **sent} if good else None}
+
+    def _save_due(self, sent: Optional[dict], wait: bool) -> None:
+        box = {"wait_until": self.clock() + REMIND_RETRY_SECONDS if wait else 0.0, "sent": sent}
+        self.store.state["due_notice"] = box if wait or sent else {}
+        self.store.save_state()
+
+    @staticmethod
+    def _sent_tasks(sent: dict, groups: list[dict]) -> list[tuple[str, dict, dict]]:
+        """The tasks of an earlier notice that are still there with the same deadline."""
+        known = {(g["key"], t["id"], t.get("due_date")): (g, t) for g in groups for t in g.get("tasks") or []}
+        rows = [r for r in sent["tasks"] if isinstance(r, list) and len(r) == 4]
+        return [(r[3], *known[tuple(r[:3])]) for r in rows if tuple(r[:3]) in known]
+
+    def _settle_due(self, sent: dict, groups: list[dict], today: str) -> bool:
+        """Find out what became of an earlier notice. False when its place in the bell is still missing: wait again."""
+        self._save_due(sent, wait=True)
+        tasks = self._sent_tasks(sent, groups)
+        if self.notice_filed and self.notice_filed(sent["key"]):
+            for s, _g, t in tasks:
+                tb_due.mark_told(t, s)
+        elif (now := [x for x in tasks if tb_due.stage(x[2], today) == x[0]]):
+            return self._send_due(now, today, sent)
+        self._save_due(None, wait=False)
+        return True
+
+    def _send_due(self, found: list[tuple[str, dict, dict]], today: str, again: Optional[dict] = None) -> bool:
+        """One notice. True once the bell has it, and only then its tasks count as told. `again`: Telegram has or
+        may have this one already, only the bell is missing."""
         when = {"late": localefmt.chu("Quá hạn", "Overdue"), "today": localefmt.chu("Hôm nay", "Today"),
                 "soon": localefmt.chu("Ngày mai", "Tomorrow")}
-        lines = [f"- {when[s]}: {t['text']}" + (f" ({t['owner']})" if t.get("owner") else "")
-                 + f" · {g['note']}" + (f" · {localefmt.chu('nhóm nói', 'the group said')}: {t['due']}" if t.get("due") else "")
-                 for s, g, t in found]
-        # Written down before it is sent: a crash in between costs one notice, never a notice every round.
-        self.store.state["reminded_on"] = now["date"]
-        for s, _g, t in found:
-            t["told"] = s
-        self.store.save_state()
-        self.tell_owner(localefmt.chu("Việc trong nhóm sắp tới hạn. Tích xong trong Obsidian thì TOHA thôi nhắc.",
-                                      "Group tasks that are nearly due. Tick them in Obsidian and TOHA stops reminding.")
-                        + "\n" + "\n".join(lines))
+        lines = [tb_due.line(when[s], t, g["note"], localefmt.chu("nhóm nói", "the group said")) for s, g, t in found]
+        rows = [[g["key"], t["id"], t["due_date"], s] for s, g, t in found]
+        sent = again or {"key": "group-brain-due:" + short_id("\n".join(sorted("|".join(r) for r in rows)), 20),
+                         "day": today, "tasks": rows}
+        self._save_due(sent, wait=True)
+        outcome = self.tell_owner(localefmt.chu("Việc trong nhóm sắp tới hạn. Tích xong trong Obsidian thì TOHA thôi nhắc.",
+                                                "Group tasks that are nearly due. Tick them in Obsidian and TOHA stops reminding.")
+                                  + "\n" + "\n".join(lines), sent["key"], **({"bell_only": True} if again else {}))
+        if outcome and outcome != "outside":
+            for s, _g, t in found:
+                tb_due.mark_told(t, s)
+            self._save_due(None, wait=False)
+            return True
+        self._save_due(sent if outcome or again else None, wait=True)       # "": nobody has it, start afresh
+        _log("due tasks: the bell did not take the notice, next try in 10 minutes")
+        return False
 
     def _distill(self, cfg_entry: dict, g: dict, vault: GroupBrainVault, brain_root: Path, chunk: list[dict],
                  failed: Optional[dict] = None) -> dict:
-        """One AI call for `chunk`: the oldest waiting messages, or those of the set-aside batch `failed`."""
+        """One AI call for `chunk`: the oldest waiting messages, or those of the set-aside batch `failed`. With more
+        documents in it than one call reads, only its first part is taken."""
         vault.sync_tasks(g)
         open_ids = [t["id"] for t in g.get("tasks", []) if not t.get("done")]
         problem, parsed = None, {}
+        files, unread, taken = self._files_of(cfg_entry, chunk)
+        chunk, rest = chunk[:taken], chunk[taken:]
         try:
             says = self.owner_says(cfg_entry["channel"], cfg_entry["account_id"], cfg_entry["chat_id"]) if self.owner_says else []
             reply = self.complete_fn(SYSTEM_PROMPT, build_prompt(g, chunk, vault.tz, output_lang=vault.lang, owner_says=says,
-                                                                   files=self._files_of(cfg_entry, chunk)))
+                                                                   files=files))
             sentence = service_problem(reply)
             if sentence:
                 raise ServiceProblem(sentence)
@@ -582,17 +673,42 @@ class GroupBrainEngine:
         if problem is not None:
             return self._note_failure(g, problem, chunk, failed)
 
+        self._note_unread(parsed, chunk, unread, vault)
         # Persist pending_batch BEFORE writing vault notes so a crash mid-write resumes cleanly.
         batch_id = short_id(f"{g['key']}|{chunk[0]['id']}|{chunk[-1]['id']}|{len(chunk)}", 12)
         g["pending_batch"] = {"id": batch_id, "messages": chunk, "result": parsed}
         if failed is None:
             self._remove_pending(g, chunk)
         else:
-            g["failed_batches"] = [f for f in g["failed_batches"] if f is not failed]
+            g["failed_batches"] = [{**f, "messages": rest, "tries": 0} if f is failed else f
+                                   for f in g["failed_batches"] if f is not failed or rest]
         self.store.save_state()
         self._archive(cfg_entry, g, vault, brain_root)      # a message may have been recalled while the AI was working
         self._finish_batch(g, vault, brain_root)
         return {"ok": True, "distilled": len(chunk)}
+
+    def _distill_all(self, key: str, g: dict, vault: GroupBrainVault, brain_root: Path, ids: set[str], forced: bool,
+                     set_aside: bool, done: dict) -> dict:
+        """Send the messages `ids`, waiting or set aside, in as many calls as their documents need. They are looked up
+        again before every call: a recall may have rewritten the lists, and the owner may have changed the settings."""
+        while True:
+            failed = None
+            if set_aside:
+                failed = next((f for f in g["failed_batches"] if any(m["id"] in ids for m in f["messages"])), None)
+            chunk = failed["messages"] if failed else [] if set_aside else [m for m in g["pending_messages"] if m["id"] in ids]
+            if not chunk:
+                return done
+            cfg_entry = self.store.get_group_config(key) or {}
+            if not (self.store.config.get("enabled", True) and cfg_entry.get("enabled")):
+                return {**done, "waiting": "off"}
+            if self.resolve_brain_root(cfg_entry.get("brain") or "") != brain_root:
+                return {**done, "waiting": "brain"}         # the next round starts with the other brain
+            if not forced and self.ai_paused and self.ai_paused():
+                return {**done, "waiting": "plan"}
+            res = self._distill(cfg_entry, g, vault, brain_root, chunk, failed)
+            done["distilled"] += res["distilled"]
+            if not res["ok"]:
+                return {**done, "ok": False, "error": res["error"]}
 
     def sync_group(self, cfg_entry: dict, *, force_distill: bool = False) -> dict:
         """Archive all unread messages for one group, then distill if due or forced."""
@@ -638,22 +754,17 @@ class GroupBrainEngine:
                      if force_distill or (f.get("tries", 0) < 2 and self.clock() - f["at"] >= SET_ASIDE_RETRY_SECONDS)]
         if not due and not set_aside:
             return done
-        if not force_distill:
-            if self.clock() < float(g.get("retry_at") or 0):
-                return {**done, "waiting": "retry"}
-            if self.ai_paused and self.ai_paused():
-                return {**done, "waiting": "plan"}
+        if not force_distill and self.clock() < float(g.get("retry_at") or 0):
+            return {**done, "waiting": "retry"}
+        # Set-aside batches: the least tried first, so one that always fails does not stand in the way of the others.
+        set_aside = sorted(set_aside, key=lambda f: f.get("tries", 0))[:None if force_distill else 1]
+        batches = [({m["id"] for m in f["messages"]}, True) for f in set_aside]
         if due:
-            done = {**done, **self._distill(cfg_entry, g, vault, brain_root, pending[:batch_size])}
-            if not done["ok"]:
-                return done
-        for failed in set_aside if force_distill else set_aside[:1]:
-            if not any(f is failed for f in g["failed_batches"]):
-                continue        # rewritten by a recall that arrived meanwhile: next round
-            res = self._distill(cfg_entry, g, vault, brain_root, failed["messages"], failed)
-            done["distilled"] += res["distilled"]
-            if not res["ok"]:
-                return {**done, "ok": False, "error": res["error"]}
+            batches.insert(0, ({m["id"] for m in pending[:batch_size]}, False))
+        for ids, aside in batches:
+            done = self._distill_all(cfg_entry["key"], g, vault, brain_root, ids, force_distill, aside, done)
+            if not done["ok"] or done.get("waiting"):
+                break
         return done
 
     def tick(self, *, force_distill: bool = False, only_key: str = "") -> dict:

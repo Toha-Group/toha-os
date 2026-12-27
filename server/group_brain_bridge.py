@@ -17,10 +17,10 @@ _deps: dict = {"ask": None, "paused": None, "loop": None, "notify": None}
 
 
 def wire(*, ask: Callable[[str, str], Awaitable[str]], paused: Callable[[], str],
-         loop: asyncio.AbstractEventLoop, notify: Optional[Callable[[str], Awaitable]] = None) -> None:
+         loop: asyncio.AbstractEventLoop, notify: Optional[Callable[..., Awaitable[str]]] = None) -> None:
     """`ask(system_prompt, prompt)`: one text-only turn of the background model. `paused()`: why the work TOHA starts
-    on its own must wait, "" when it may run. `loop`: the server's event loop, where the engines live. `notify(text)`: a notice
-    for the owner."""
+    on its own must wait, "" when it may run. `loop`: the server's event loop, where the engines live.
+    `notify(text, key, bell_only=False)`: a notice for the owner, see `tell_owner`."""
     _deps.update(ask=ask, paused=paused, loop=loop, notify=notify)
 
 
@@ -58,9 +58,18 @@ def _on_loop(work, timeout: float):
         raise
 
 
-def tell_owner(text: str) -> None:
-    if ready() and _deps["notify"]:
-        _on_loop(_deps["notify"](text), 60)
+def tell_owner(text: str, key: str, bell_only: bool = False) -> str:
+    """Tell the owner something. "kept": the bell has it (or the owner turned these notices off). "outside": only the
+    owner's Telegram has it, ask again with `bell_only`. "": nobody has it. After an error the caller does not know:
+    `notice_filed(key)` does. The bell takes one notice per `key`."""
+    if not ready() or not _deps["notify"]:
+        return ""
+    return _on_loop(_deps["notify"](text, key, **({"bell_only": True} if bell_only else {})), 60) or ""
+
+
+def notice_filed(key: str) -> bool:
+    import inbox
+    return inbox.filed(key)
 
 
 async def _read(attachment: dict) -> str:
@@ -72,13 +81,14 @@ async def _read(attachment: dict) -> str:
         return text if ok else ""
 
 
-def read_file(attachment: dict) -> str:
-    """The text of a document someone sent, "" when it cannot be read. Fetched under the same limits as a file a customer
-    sends to a bot (public https, 20 MB, 60 seconds), into a folder that is gone again when this returns."""
+def read_file(attachment: dict) -> Optional[str]:
+    """The text of a document someone sent, "" when it cannot be read, None when it is another kind of file. Fetched
+    under the same limits as a file a customer sends to a bot (public https, 20 MB, 60 seconds), into a folder that is
+    gone again when this returns."""
     import chat_files
     name = str(attachment.get("name") or "")
     if not ready() or Path(name).suffix.lower() not in (*chat_files.doc_text.SUFFIXES, *chat_files.TEXT_SUFFIXES):
-        return ""
+        return None
     return _on_loop(_read(attachment), 150)
 
 

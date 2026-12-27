@@ -42,11 +42,11 @@ _ASSIGN_SECRET_RE = re.compile(
 _ASSIGN_KEY_RE = re.compile(rf"(?<![^\W_])({_KEY_WORD})(?!\w)([\x22']?\s*[:=]\s*|\s+(?:là|la|is)\s+){_NOT_A_VALUE}(\S+)", re.IGNORECASE)
 # Said with nothing in between: a nearby word that looks like a password (letters or symbols mixed with digits).
 _LOOSE_PASSWORD_RE = re.compile(
-    rf"(?<![^\W_])({_PASSWORD_WORD})(?!\w)((?:\s+[^\s\d]+){{0,4}}?\s+)"
+    rf"(?<![^\W_])({_PASSWORD_WORD})(?!\w)((?:\s+(?!\[redacted)[^\s\d]+){{0,4}}?\s+)"
     r"((?=\S*\d)(?=\S*[^\W\d_]|\S*[@#$%&*!_])[^\s/]{6,}|\d{6,12}(?!\w))",
     re.IGNORECASE,
 )
-_LOOSE_CODE_RE = re.compile(rf"(?<![^\W_])({_CODE_WORD})(?!\w)([^\d]{{1,30}})(\d(?:[ -]?\d){{3,7}})(?!\d)", re.IGNORECASE)
+_LOOSE_CODE_RE = re.compile(rf"(?<![^\W_])({_CODE_WORD})(?!\w)((?:(?!\[redacted)[^\d]){{1,30}})(\d(?:[ -]?\d){{3,7}})(?!\d)", re.IGNORECASE)
 _CODE_FIRST_RE = re.compile(
     rf"(?<!\d)(\d(?:[ -]?\d){{3,7}})(?!\d)((?:\s+\w+){{0,2}}?\s+(?:là|la|is)\s+(?:\w+\s+){{0,3}}?({_CODE_WORD}|{_PASSWORD_WORD}))(?!\w)",
     re.IGNORECASE,
@@ -184,8 +184,32 @@ def _looks_like_password(token: str) -> bool:
     return len(token) >= 4 and (mixed or bool(re.search(r"\w[@#$&*_!]\w", token)))
 
 
+def _is_next_number(gap: str, after: str) -> bool:
+    """"OTP 583261, mã đơn 764953": do the words between the name and this number say that it is another one?"""
+    return _belongs("", re.split(r"[,;.!?\n\]]|\d{4}", gap)[-1], after)
+
+
+def _hide_loose_code(m: re.Match) -> str:
+    word, gap, _value = m.groups()
+    if re.search(r"[,;.!?\n]", gap) and _is_next_number(gap, m.string[m.end():]):
+        return m[0]
+    return f"{word}{gap}[redacted]"
+
+
+def _hide_code_before(m: re.Match) -> str:
+    """"583261, mã otp đó". In "mã đơn 764953, otp của em 583261" the name goes with the number after it."""
+    rest = m.string[m.end():]
+    if re.match(r"[^\d\[\n]{0,30}(?:\[redacted|\d(?:[ -]?\d){3,7}(?!\d))", rest):
+        lead = re.split(r"(?<=[,;.!?\n])", m.string[:m.start()])
+        if _belongs("".join(lead[:-1]), lead[-1], m[1] + rest):
+            return m[0]
+    return "[redacted]" + m[1]
+
+
 def _hide_assigned(m: re.Match) -> str:
     word, sep, value = m.groups()
+    if re.search(r"\d{4}|\[redacted", sep) and _is_next_number(sep, value):
+        return word + _ASSIGN_SECRET_RE.sub(_hide_assigned, sep + value)
     first = value.split()[0]
     named_by_sign = sep.rstrip()[-1:] in (":", "=")
     if _is_weak(word):
@@ -200,6 +224,9 @@ def _hide_assigned(m: re.Match) -> str:
         # A sentence about passwords, unless a digit in it says it may hold one.
         hide = named_by_sign or first.lower() not in _PROSE or value == first or any(c.isdigit() for c in value)
     if hide:
+        two = re.match(r"(\d(?:[ -]?\d){3,7}(?!\d)|\[redacted\])(\D+)(\d{4}.*)", value, re.DOTALL)
+        if two and _is_next_number("," + two[2], two[3]):      # "mã otp là 583261 mã đơn 764953"
+            return f"{word}{sep}[redacted]" + _ASSIGN_SECRET_RE.sub(_hide_assigned, two[2] + two[3])
         return f"{word}{sep}[redacted]"
     return word + _ASSIGN_SECRET_RE.sub(_hide_assigned, sep + value)      # a second name may stand in the rest
 
@@ -255,12 +282,12 @@ def redact(value: object) -> str:
     text = _BEARER_RE.sub(r"\1[redacted]", text)
     text = _URL_LOGIN_RE.sub(r"\1[redacted]", text)
     text = _CODE_FIRST_RE.sub(_hide_code_first, text)
-    text = _CODE_THEN_NAME_RE.sub(r"[redacted]\1", text)
+    text = _CODE_THEN_NAME_RE.sub(_hide_code_before, text)
     text = _ASSIGN_KEY_RE.sub(_hide_key, text)
     text = _ASSIGN_SECRET_RE.sub(_hide_assigned, text)
     text = _LOOSE_PASSWORD_RE.sub(_hide_loose, text)
     text = _PLAIN_PASSWORD_RE.sub(_hide_plain, text)
-    text = _LOOSE_CODE_RE.sub(r"\1\2[redacted]", text)
+    text = _LOOSE_CODE_RE.sub(_hide_loose_code, text)
 
     def _mask_card(match: re.Match) -> str:
         digits = re.sub(r"\D", "", match.group(0))
@@ -317,9 +344,42 @@ def _hidden_value(text: str, kind: str, bare: bool) -> str:
 _DIGITS_RE = re.compile(r"(?<![\w@#+])(?<!\d[.,/:-])\d+(?:[ -]\d+)*(?![\w@%]|[.,/:-]\d)")
 _DATE_LIKE_RE = re.compile(r"^(?:\d{4}-\d\d?-\d\d?|\d\d?-\d\d?(?:-\d{4})?)$")
 # What a number belongs to in a trading group, without accents. The first list may stand a word or two before it.
-_GOODS = (r"(?:don|hoa\s*don|hang|sp|san\s*pham|van\s*don|kho|lo|gia|so\s*luong|sl|sdt|so\s*dien\s*thoai|hotline|stk|so\s*tai\s*khoan|"
+_GOODS = (r"(?:don|hoa\s*don|hang|sp|san\s*pham|van\s*don|kho|lo|gia(?!\s*tri)|so\s*luong|sl|sdt|so\s*dien\s*thoai|hotline|stk|so\s*tai\s*khoan|"
           r"tong|kh|khach|so\s*thue|order|invoice|price|qty|total|phone|sku)")
 _GOODS_BEFORE_RE = re.compile(rf"(?<!\w){_GOODS}(?:\W+\w+){{0,2}}\W*$")
+# Who sent the code, who it was for or who has it, spelled with a word of `_GOODS`: "ngân hàng nhắn", "gửi cho khách",
+# "khách vừa đọc". They say nothing of what the number is; "khách hàng 731999" does.
+_TELLS = r"(?:gui|nhan|bao|nhac|doc|dua|noi|goi|nhap|keu)"
+_SENDER_RE = re.compile(rf"(?<!\w)(?:(?:ngan|nha)\s*hang|(?:cua\s*hang|hotline)(?=(?:\s+\w+)?\s+{_TELLS}(?!\w))|tong\s*(?:dai|cong\s*ty)|don\s*vi|khach\s*san)(?!\w)")
+_CUSTOMER = r"(?:khach(?:\s+hang)?|kh)(?!\w)"
+_NOT_GOODS = rf"(?:\s+(?!(?:{_GOODS}|chuyen|tra|dat)(?!\w))\w+)?"
+_TO_CUSTOMER_RE = re.compile(rf"(?<!\w)(?:cua|cho|toi|den|voi|{_TELLS}){_NOT_GOODS}\s+{_CUSTOMER}|(?<!\w){_CUSTOMER}(?={_NOT_GOODS}\s+{_TELLS}(?!\w))")
+_CUSTOMER_RE = re.compile(rf"(?<!\w){_CUSTOMER}")
+_TRADE_RE = re.compile(rf"(?<!\w)(?:{_GOODS}|chuyen(?!\s+(?:tiep|lai|cho|toi|den)(?!\w))|ck|coc|tien)(?!\w)")
+# "tài khoản của khách 731976" is an account number; "đăng nhập tài khoản 731976", "tài khoản nhận được 731976" is not.
+_ACCOUNT_NO_RE = re.compile(r"(?<!\w)(?:tai\s*khoan|tk|stk)(?!\w)(?!.*(?<!\w)(?:gui|bao|hien|ve|nhan(?!\s+(?:tien|luong|coc|ck|chuyen)(?!\w)))(?!\w))")
+_LOGIN_RE = re.compile(r"(?<!\w)(?:dang\s*nhap|nhap|xac\s*(?:thuc|nhan|minh)|kich\s*hoat|log\s*in|sign\s*in)(?!\w)")
+# "Khách 731942 nhé": nothing but the customer, the number and courtesies. "Khách hàng 731999" alone is a customer number.
+_COURTESY = r"(?:nhe|nha|ne|nay|a|da|vang|ok|oke|oi|do|day|la|roi|nua|voi|em|e|anh|chi|c|co|chu|ban|minh|nhoa|nhen|mn|moi\s+nguoi|ca\s+nha)(?!\w)"
+_ONLY_CUSTOMER_RE = re.compile(rf"^\W*(?:{_COURTESY}\W+)*(?:khach(?P<formal>\W+hang)?|(?P<short>kh))(?P<more>(?:\W+{_COURTESY})*)\W*$")
+_COURTESY_AFTER_RE = re.compile(rf"^(?P<said>(?:\s+{_COURTESY})*)[^\w,;.!?\n]*(?:[,;.!?\n]|$)")
+_BUSINESS_RE = re.compile(rf"{_TRADE_RE.pattern}|(?<!\w)(?:tai\s*khoan|tk|giao|ship|xuat|lay|tra|huy|mua|dat)(?!\w)")
+# "gửi về tài khoản của khách 583261 để xác thực": an account or a phone is where the code went, or what it opens.
+_ACCOUNT_OR_PHONE = r"(?:(?:so\s*)?(?:dien\s*thoai|sdt|phone)|(?<!so )tai\s*khoan|tk)(?!\w)"
+_SENT_THERE_RE = re.compile(
+    rf"(?:{_SENDER_RE.pattern}|(?<!\w)(?:he\s*thong|app|ung\s*dung|sms|tin\s*nhan|zalo|google|facebook|\w*bank|vcb|mb|bidv|acb|tcb)(?!\w))"
+    rf"(?:\W+\w+){{0,3}}?\W+(?:gui|nhan|bao)(?:\W+\w+){{0,2}}?\W+(?:ve|toi|den|vao|qua|sang)\W+{_ACCOUNT_OR_PHONE}")
+_ACCOUNT_NAMED_RE = re.compile(r"(?<!\w)(?:so\s*tai\s*khoan|stk)(?!\w)")
+_WENT_TO_RE = re.compile(r"(?<!\w)(?:gui|nhan|bao)(?:\W+\w+){0,2}?\W+(?:ve|toi|den|vao|qua|sang)(?!\w)")
+_LOGIN_PURPOSE = (r"(?:dang\s*nhap|xac\s*(?:thuc|minh)|kich\s*hoat|nhap\W+(?:(?:vao|ben|tren|o)\W+)?(?:ma|otp|app|web)|log\s*in|sign\s*in|verify)(?!\w)")
+_FOR_LOGIN_RE = re.compile(
+    rf"^\W*(?:\w+\W+){{0,6}}?(?:(?:de|dung|for|to)\W+(?:\w+\W+){{0,3}}?{_LOGIN_PURPOSE}"
+    r"|(?:nhap|han|hieu\s*luc|expires?)\W+(?:\w+\W+){0,3}?\d{1,3}\s*(?:s|giay|p|phut|min\w*|sec\w*)(?!\w)"
+    r"|(?:dung|khong|not)\W+(?:(?:\w+\W+){0,2}?(?:chia\s*se|tiet\s*lo|share)|(?:gui|dua|noi|doc)\W+(?:cho\W+)?ai)(?!\w))")
+_ORDER_NO_RE = re.compile(r"(?<!\w)(?:don|hang|sp|san\s*pham|kho|lo|gia|sl|so\s*luong|tong|so\s*thue|order|invoice|price|qty|total|sku)(?:\W+(?:so|moi|la))*\W*$")
+_MONEY_OR_CALL_RE = re.compile(r"(?<!\w)(?:chuyen(?!\s+(?:tiep|lai|cho|toi|den)(?!\w))|ck|coc|tien|luong|thanh\s*toan|goi|lien\s*he)(?!\w)")
+_DELIVERY_AFTER_RE = re.compile(r"^(?:\W+\w+){0,2}\W+(?:giao|ship|don|hang|nhan|huy|xuat|lay|tra)(?!\w)")
+_HOTLINE_RE = re.compile(r"^1[89]00\d{4}$")
 _MONEY_BEFORE_RE = re.compile(r"(?<!\w)(?:chuyen|ck|tra|thu|no|coc|tien|nam|thang|ngay|luc|phong|so\s*nha)\W*$")
 _NAMED_HERE_RE = re.compile(rf"(?<!\w)(?:ma|code|otp|pin|mat\s*khau|password|pass|mk)(?!\w)(?!(?:\W+\w+)?\W+{_GOODS}(?!\w))")
 _UNIT_AFTER_RE = re.compile(
@@ -327,6 +387,56 @@ _UNIT_AFTER_RE = re.compile(
     r"bộ|mét|người|khách|(?:ngày|ngay)(?!\s+(?:mai|hôm|hom|nay|kia))|đ(?=\W*$))(?!\w)", re.IGNORECASE)
 _PLAIN_AFTER_IS_RE = re.compile(r"(?:(?<!\w)(?:là|la|is)\s|:)\s*([A-Za-z]{6,})\W*$", re.IGNORECASE)
 _LONG_MESSAGE = 200
+
+
+def _is_goods(before: str, after: str) -> bool:
+    """Does the number between these two (no accents) belong to an order, a customer or an account?"""
+    if _ACCOUNT_NO_RE.search(before) and not _LOGIN_RE.search(before):
+        return True
+    if not _GOODS_BEFORE_RE.search(before):
+        return False
+    unsent = _SENDER_RE.sub(" ", before)
+    rest = (_TO_CUSTOMER_RE if unsent == before else _CUSTOMER_RE).sub(" ", unsent)
+    return rest == before or bool(_TRADE_RE.search(rest) or (unsent == before and _DELIVERY_AFTER_RE.match(after)))
+
+
+def _only_customer(lead: str, clause: str, after: str) -> bool:
+    """Is the number of "Khách 731942 nhé" said with no word of what it is, also not in the rest of the message? `lead`
+    is the text before its own `clause`. All without accents."""
+    who, rest = _ONLY_CUSTOMER_RE.match(clause), _COURTESY_AFTER_RE.match(after)
+    if not who or not rest or ((who["formal"] or who["short"]) and not (who["more"] or rest["said"])):
+        return False
+    return not any(_BUSINESS_RE.search(_SENDER_RE.sub(" ", part)) for part in (lead, after))
+
+
+def _is_sent_code(before: str, after: str) -> bool:
+    """Does the number between these two (no accents) open an account rather than name it? What follows counts up to the
+    next sentence or number: "tài khoản của khách 583261 để xác thực"."""
+    unsent = _SENDER_RE.sub(" ", before)
+    if _ORDER_NO_RE.search(unsent) or _MONEY_OR_CALL_RE.search(unsent):
+        return False
+    if _SENT_THERE_RE.search(before):
+        return True
+    if _ACCOUNT_NAMED_RE.search(before) and not _WENT_TO_RE.search(before):
+        return False
+    return bool(_FOR_LOGIN_RE.match(re.split(r"[.!?\n\[]|\d{4}", after[:90])[0]))
+
+
+def _belongs(lead: str, clause: str, after: str, own: str = "") -> bool:
+    """Is the number between `clause` and `after` that of an order, a customer, an account or a sum of money, and no code?
+    `lead` is the message before that clause, `own` the words of the clause that speak of this number."""
+    clause, after = fold(clause), fold(after)
+    own = own or clause
+    if _is_sent_code(own, after) or _only_customer(fold(lead), clause, after):
+        return False
+    return _is_goods(own, after[:40]) or bool(_MONEY_BEFORE_RE.search(own))
+
+
+def _own_words(before: str) -> str:
+    """The words that speak of the number after `before`: those since the number ahead of it, when they say what it is
+    ("mã 731942 tài khoản" ...), else all of them."""
+    last = re.split(r"\d[\d -]*", before)[-1]
+    return last if any(rx.search(last) for rx in (_NAMED_HERE_RE, _GOODS_BEFORE_RE, _SENDER_RE, _ACCOUNT_NO_RE, _LOGIN_RE)) else before
 
 
 def _codes_inside(text: str, least: int) -> list[tuple[int, int]]:
@@ -337,17 +447,17 @@ def _codes_inside(text: str, least: int) -> list[tuple[int, int]]:
         if "://" in lead.split(" ")[-1]:
             continue
         clause = re.split(r"[,;.!?\n]", lead)[-1]
-        before = fold(clause)
+        before = _own_words(fold(clause))
         prefix = re.search(r"([A-Za-z]{1,5})[-_]$", lead)
         if prefix and prefix[1] != "G":         # "DH-552211" is an order, "G-552211" is what Google sends
             continue
         named = bool(_NAMED_HERE_RE.search(before))
-        if not named and (len(text) > _LONG_MESSAGE or _GOODS_BEFORE_RE.search(before) or _MONEY_BEFORE_RE.search(before)):
+        if not named and (len(text) > _LONG_MESSAGE or _belongs(lead[:len(lead) - len(clause)], clause, text[m.end():], before)):
             continue
         if _UNIT_AFTER_RE.match(text[m.end():m.end() + 40]) or _DATE_LIKE_RE.match(m[0]):
             continue
         digits = re.sub(r"\D", "", m[0])
-        if _PHONE_RE.match(digits):
+        if _PHONE_RE.match(digits) or (not named and _HOTLINE_RE.match(digits)):
             continue
         if len(digits) <= 8:
             spans += [m.span()] if len(digits) >= (least if digits == m[0] else 6) and (named or not _is_business(digits)) else []

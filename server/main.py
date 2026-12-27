@@ -9601,9 +9601,7 @@ def _claude_backup_soon() -> None:
     key = claude_auth.backup_remind_key(cfg)
     if not key:
         return
-    cfg.setdefault("model", {})[claude_auth.BACKUP_REMINDED] = True
-    cfgmod.write_settings(cfg)
-    inbox.add(localefmt.chu(
+    told = inbox.add(localefmt.chu(
         "Claude Code đang chạy bằng phiên đăng nhập claude.ai mà chưa có token dự phòng. Phiên này hết hạn là bot và "
         "việc nền dừng lại. Vào trang Models, thẻ Claude Code, bấm Lấy token dự phòng (claude.ai đã đăng nhập sẵn, chỉ "
         "cần bấm Authorize).",
@@ -9611,6 +9609,10 @@ def _claude_backup_soon() -> None:
         "background work stop. On the Models page, Claude Code card, click Get the backup token (claude.ai is already "
         "signed in, just click Authorize)."),
         kind="system", source="engine", level="important", dedup=key)
+    if told and told.get("unsaved"):
+        return
+    cfg.setdefault("model", {})[claude_auth.BACKUP_REMINDED] = True
+    cfgmod.write_settings(cfg)
 
 
 def _claude_probe_checks() -> None:
@@ -19791,6 +19793,11 @@ async def _bo_vao_hom_thu(owner_chat, text, *, kind="answer", label="", source="
         return None
     if item.get("duplicate"):
         return item   # the same report was already filed: no second bell, no second push
+    # The bell's file could not be written. The caller of a keyed notice tries again and must not ring a phone each time;
+    # for any other one the push below is all that is left.
+    kept = None if item.get("unsaved") else item
+    if kept is None and dedup:
+        return None
     to_owner = inbox.recipient(item) == identity.OWNER_ID
     # The digest is the owner's (push_policy.py): a notice for another account is not counted in it.
     if (to_owner and filtered and not hidden and not muted and dec.get("level") == "important"
@@ -19814,7 +19821,7 @@ async def _bo_vao_hom_thu(owner_chat, text, *, kind="answer", label="", source="
         if push_if_away and not muted and (dec.get("verdict") == "loud"
                                            or turn_done_notice.every_turn(cfgmod.read_settings())):
             _push_chat_answer(sid, text)
-        return item
+        return kept
     try:
         # Ai đang mở dashboard thì chấm đỏ trên chuông phải nhảy NGAY, không đợi lần
         # tải lại trang sau. Đi chung đường WebSocket sẵn có của khung chat.
@@ -19829,7 +19836,7 @@ async def _bo_vao_hom_thu(owner_chat, text, *, kind="answer", label="", source="
         # rung thông báo đẩy. Nội dung thì người dùng đã thấy rồi - nó vừa rơi thẳng vào
         # khung chat đã giao việc. Vẫn bắn WebSocket ở trên để danh sách chuông đang mở
         # hiện thêm mẩu này ngay, chỉ là không kêu.
-        return item
+        return kept
     try:
         # Bấm vào thông báo đẩy phải về ĐÚNG chỗ nội dung nằm: hội thoại đã hỏi nếu có,
         # còn không thì mở hòm thư. Không có tham số này thì push chỉ mở trang chủ, và
@@ -19857,7 +19864,7 @@ async def _bo_vao_hom_thu(owner_chat, text, *, kind="answer", label="", source="
         t.add_done_callback(_PUSH_TASKS.discard)
     except Exception as e:
         print(f"[webpush] đẩy lỗi: {type(e).__name__}: {e}", file=sys.stderr)
-    return item
+    return kept
 
 
 # Channels of chats that carry their own unread dot on the dashboard (sessions.UNREAD_SQL for chats and partner chats, the
@@ -20106,7 +20113,7 @@ async def _retry_report(item_id=None, user=None):
 async def _notify_owner(owner_chat, text, *, kind="answer", label="", source="",
                         quiet=False, ngan="", viec=None, web="", card="", brain="", dedup="",
                         level="", group="", title="", summary="", in_chat=True, buttons=None,
-                        user_id=None) -> tuple:
+                        user_id=None, receipt=None) -> tuple:
     """Báo cáo cho NGƯỜI YÊU CẦU loop/task (mặc định của TOHA). Quy tắc:
       - `user_id`: the account the report is for; left out, whoever is acting (a background job reports as the
         account that queued it, see TaskRunner._report). A report for an account that is not the owner goes to
@@ -20144,6 +20151,9 @@ async def _notify_owner(owner_chat, text, *, kind="answer", label="", source="",
 
     `buttons` (#2184): the tap buttons of the report (`channel_context.reply_buttons` of its raw text). Only an
     outside channel that can draw them uses them (the owner's Telegram); everywhere else the numbered list stays.
+
+    `receipt`: a dict of the caller, filled with where the report went: "bell" ("kept", also when it was there before;
+    "muted", the owner turned its group off; "" when it could not be written) and "outside" (a channel took it).
 
     A report with a deduplication key and a selected external channel must reach that channel.
     Với thông báo thông thường, ok là đã tới được người dùng và hòm thư tính là tới: nó nằm ở
@@ -20197,11 +20207,13 @@ async def _notify_owner(owner_chat, text, *, kind="answer", label="", source="",
                                     source=source, quiet=quiet, brain=route.get("brain") or "", dedup=dedup,
                                     routing=route.get("routing") or "", decision=dec, title=title, summary=summary,
                                     push_body=push_body, user_id=to)
+    receipt = {} if receipt is None else receipt
+    receipt.update(bell="" if not vao_hom else "muted" if vao_hom.get("dropped") else "kept", outside=False)
     if vao_hom and vao_hom.get("duplicate"):
-        receipt = vao_hom.get("delivery") or {}
-        if receipt.get("external") == "pending":
+        delivery = vao_hom.get("delivery") or {}
+        if delivery.get("external") == "pending":
             return await _retry_report(vao_hom["id"], to) or (False, "External delivery unconfirmed")
-        if receipt.get("external") in ("failed", "unconfirmed"):
+        if delivery.get("external") in ("failed", "unconfirmed"):
             return False, "External delivery failed"
         return True, ""   # filed before: a retry must not post or ring a second time
     if vao_hom and vao_hom.get("dropped") and not chat and not route.get("external"):
@@ -20230,13 +20242,14 @@ async def _notify_owner(owner_chat, text, *, kind="answer", label="", source="",
         key = (vao_hom or {}).get("id") if kind == "report" or dedup else None
         ok2, err2 = await _send_report_external(key, to, web_status, ext, text,
                                                ngan=ngan, buttons=buttons, viec=viec)
+        receipt["outside"] = bool(ok2)
         # A keyed report has a caller tracking this specific firing. Unkeyed
         # notices retain the original "reached any channel" contract.
         if dedup and not ok2:
             return False, err2
         ok, err = (ok or ok2), (err if ok2 else (err2 or err))
     if ok or not vao_hom:
-        return ok, ("" if ok else err)
+        return ok, ("" if ok else err or "the notice could not be saved")
     # Kênh hỏng nhưng hòm thư đã giữ tin: với NGƯỜI DÙNG đây là thành công, nên đừng trả lỗi
     # lên (nhắc hẹn sẽ bị ghi "failed" trong khi nội dung nằm sẵn trong hòm). Lý do kênh hỏng
     # vẫn phải còn dấu vết để còn dò được, nên ghi log - và trang Việc đã nói riêng chuyện
@@ -20831,6 +20844,19 @@ async def _customer_profile_ask(prompt: str) -> str:
         elif ev.get("type") == "error":
             raise RuntimeError(str(ev.get("content") or "engine error")[:200])
     return final
+
+
+async def _group_brain_notice(text: str, key: str, bell_only: bool = False) -> str:
+    """A notice of the Group Brain plugin (`group_brain_bridge.wire`). "kept": in the bell, or the owner turned these
+    notices off. "outside": Telegram took it and the bell could not be written; `bell_only` then adds it to the bell
+    without sending it again. "": nobody has it."""
+    said = {"kind": "system", "source": "group-brain", "group": "reminder", "dedup": key,
+            "label": localefmt.chu("Bộ não nhóm", "Group Brain")}
+    if bell_only:
+        return "kept" if await _bo_vao_hom_thu("", text, **said) else ""
+    receipt: dict = {}
+    await _notify_owner("", text, receipt=receipt, **said)
+    return "kept" if receipt.get("bell") else "outside" if receipt.get("outside") else ""
 
 
 async def _group_brain_ask(system_prompt: str, prompt: str) -> str:
@@ -22627,8 +22653,7 @@ async def _start_scheduler():
         # first opens the dashboard.
         group_brain_bridge.wire(
             ask=_group_brain_ask, paused=_side_work_paused, loop=asyncio.get_running_loop(),
-            notify=lambda text: _notify_owner("", text, kind="system", source="group-brain", group="reminder",
-                                              label=localefmt.chu("Bộ não nhóm", "Group Brain")))
+            notify=_group_brain_notice)
         asyncio.create_task(asyncio.to_thread(plugins_host.ensure_shared_loaded))
     except Exception as e:
         print(f"[group brain start] {type(e).__name__}: {e}", file=__import__('sys').stderr)
@@ -37062,12 +37087,14 @@ def _tg_listed_only_notice(t: dict) -> None:
     Says what to do, so a machine that relied on the old open bot is moved over without guessing."""
     if tg_parse_ids(t.get("chat_id")) or t.get(TG_LISTED_ONLY_NOTICE):
         return
-    inbox.add(localefmt.chu(
+    told = inbox.add(localefmt.chu(
         "Bot Telegram giờ chỉ trả lời những chat được phép, và danh sách của bạn đang trống. Nhắn cho bot một câu, "
         "bot sẽ đưa mã ghép nối; rồi vào trang Kênh, thẻ Telegram, bấm Cho phép ở dòng có mã đó.",
         "The Telegram bot now answers only allowed chats, and your list is empty. Message the bot once to get a "
         "pairing code, then on the Channels page, Telegram tab, press Allow on the row with that code."),
         kind="system", source="telegram", level="important", dedup="tg-listed-only")
+    if told and told.get("unsaved"):
+        return
     cfgmod.update_settings({"telegram": {TG_LISTED_ONLY_NOTICE: True}})
 
 

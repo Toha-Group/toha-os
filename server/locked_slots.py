@@ -181,6 +181,8 @@ def on_catalog(packs) -> List[dict]:
         pack = SLOTS[slot]["pack"]
         if not _installed(pack):
             item = _notice(slot)
+            if item and item.get("unsaved"):
+                continue        # not in the bell: the next check tells it
             if item:
                 out.append(item)
         set_notify(slot, False)

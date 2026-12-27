@@ -173,8 +173,24 @@ main.aux_engine.strip_tools = lambda cli, base: stripped.append(1) or cli
 loop = asyncio.new_event_loop()
 threading.Thread(target=loop.run_forever, daemon=True).start()
 check("4. before the app starts the worker leaves the notes alone", not bridge.ready() and not list((_TMP / "brains").rglob("*.md")))
-bridge.wire(ask=main._group_brain_ask, paused=lambda: "", loop=loop)
+bridge.wire(ask=main._group_brain_ask, paused=lambda: "", loop=loop, notify=main._group_brain_notice)
 rt.stop()       # the test drives the engine itself
+
+
+def in_bell():
+    return [(x["body"], bool(x.get("read")), bool(x.get("filtered"))) for x in main.inbox.danh_sach() if x.get("source") == "group-brain"]
+
+
+def broken(*_a, **_k):
+    raise OSError("disk full")
+
+
+real_save = main.inbox._save
+main.inbox._save = broken
+check("4. the app's bell cannot keep a notice: the plugin hears that", bridge.tell_owner("Quá hạn: Gửi báo giá", "k1") == "" and in_bell() == [], in_bell())
+main.inbox._save = real_save
+check("4. ...asked again, it rings", bridge.tell_owner("Quá hạn: Gửi báo giá", "k1") == "kept" and in_bell() == [("Quá hạn: Gửi báo giá", False, False)], in_bell())
+check("4. ...once more with the same key: kept, no second notice", bridge.tell_owner("Quá hạn: Gửi báo giá", "k1") == "kept" and len(in_bell()) == 1, in_bell())
 text = json.dumps(ANSWER, ensure_ascii=False)
 FakeCli.events = [{"type": "text", "content": text[:30]}, {"type": "text", "content": text[30:]}, {"type": "final", "content": text}]
 res = rt.engine.tick(force_distill=True)

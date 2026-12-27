@@ -60,6 +60,8 @@ KINDS = ("answer", "report", "system")
 # Tiêu đề cắt ngắn cho vừa một dòng thẻ; thân thư cắt cho vừa cái xem trước.
 MAX_TITLE = 120
 MAX_BODY = 600
+# A notice whose list stands nowhere else is kept whole: cut at 600, the last tasks of a reminder were never seen.
+MAX_BODY_OF = {"group-brain": 3000}
 MAX_SUMMARY = 160
 
 
@@ -189,6 +191,9 @@ def add(text: str, *, kind: str = "answer", session_id: str = "", brain: str = "
         user_id=None) -> dict:
     """Bỏ MỘT mẩu thư vào hòm. Trả về thư vừa tạo.
 
+    With "unsaved" on it, the notice is NOT in the bell: the file could not be written (disk full, no permission). A
+    caller that tells something only once must not mark it as told then.
+
     `user_id` is the account the notice is for; left out, it is whoever is acting now (identity.py), which for a
     background job is the account that queued it. Kept on the item only when it is not the owner: an item without
     the key is the owner's. A `system` notice (an update, a backup that failed, an engine that signed out) is about
@@ -208,7 +213,7 @@ def add(text: str, *, kind: str = "answer", session_id: str = "", brain: str = "
         "id": uuid.uuid4().hex[:12],
         "kind": kind if kind in KINDS else "answer",
         "title": (plain_links(title).strip()[:MAX_TITLE] or _title_from_text(text)) if title else _title_from_text(text),
-        "body": str(text or "").strip()[:MAX_BODY],
+        "body": str(text or "").strip()[:MAX_BODY_OF.get(source, MAX_BODY)],
         "ts": time.time(),
         "read": bool(read),
         "session_id": str(session_id or ""),
@@ -278,7 +283,8 @@ def add(text: str, *, kind: str = "answer", session_id: str = "", brain: str = "
             # Vẫn quá trần (toàn thư chưa đọc) thì đành cắt cũ nhất.
             keep = {id(it) for it in giu[-MAX_ITEMS:]}
             d["items"] = [it for it in d["items"] if recipient(it) != recipient(item) or id(it) in keep]
-        _save(d)
+        if not _save(d):
+            return {**item, "unsaved": True}
     return item
 
 
@@ -359,6 +365,13 @@ def doc_theo_phien(session_id: str, user=None) -> int:
         if n:
             _save(d)
         return n
+
+
+def filed(key: str) -> bool:
+    """Whether a notice with this `dedup` key is kept."""
+    key = str(key or "")[:200]
+    with _LOCK:
+        return bool(key) and any(it.get("dedup") == key for it in _load().get("items") or [])
 
 
 def read_by_dedup(key: str) -> int:

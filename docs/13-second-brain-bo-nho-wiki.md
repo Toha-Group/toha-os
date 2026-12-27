@@ -242,8 +242,8 @@ Plugin **Bộ não nhóm** đọc những nhóm chat bạn bật, lưu tin gốc
 - **Hồ sơ nhóm:** nhóm để làm gì, ai giữ vai trò gì, điều gì chưa rõ. Vai trò AI đoán thì ghi là đoán. Bot trả lời trong nhóm có đọc hồ sơ này.
 - **Lời dặn của bạn:** gõ ngay trong ô của nhóm, mỗi dòng một ý. Lời bạn dặn luôn đúng hơn phần TOHA tự viết.
 - **Lời của bot không thành kiến thức:** bot nói sai giá thì câu đó không vào ghi chú. Chỉ lời của người trong nhóm mới được tính.
-- **Đọc tệp (mặc định tắt):** tick ở từng nhóm Zalo cá nhân để AI đọc cả PDF, Word, Excel, CSV gửi vào nhóm. Mỗi lần gọi AI đọc tối đa 3 tệp và 6.000 ký tự mỗi tệp. Tệp có nhắc tới mật khẩu, mã hay khóa thì TOHA bỏ qua cả tệp. Nội dung tệp không được lưu riêng.
-- **Nhắc việc:** mỗi việc có hạn được nhắc trước một ngày, đúng ngày, và một lần khi quá hạn, sau 8 giờ sáng. Lời nhắc vào chuông TOHA của bạn, **không** nhắn vào nhóm. Tích xong việc trong Obsidian thì TOHA thôi nhắc. Ngày hạn do AI đọc từ tin nhắn nên lời nhắc kèm luôn câu gốc để bạn đối chiếu.
+- **Đọc tệp (mặc định tắt):** tick ở từng nhóm Zalo cá nhân để AI đọc cả PDF, Word, Excel, CSV gửi vào nhóm. Mỗi lần gọi AI đọc tối đa 3 tệp và 6.000 ký tự mỗi tệp; gửi nhiều hơn thì TOHA gọi thêm lượt để đọc hết. Tệp có nhắc tới mật khẩu, mã hay khóa thì TOHA bỏ qua cả tệp. Tệp bị bỏ qua hoặc không đọc được sẽ có tên trong mục **Còn bỏ ngỏ** của nhóm. Nội dung tệp không được lưu riêng.
+- **Nhắc việc:** mỗi việc có hạn được nhắc trước một ngày, đúng ngày, và một lần khi quá hạn, sau 8 giờ sáng. Lời nhắc vào chuông TOHA của bạn, **không** nhắn vào nhóm. Có nhiều việc thì TOHA chia ra, mỗi thông báo tối đa 15 việc. Chuông lỗi thì TOHA thử lại sau 10 phút, và không nhắc trùng. Tích xong việc trong Obsidian thì TOHA thôi nhắc. Ngày hạn do AI đọc từ tin nhắn nên lời nhắc kèm luôn câu gốc để bạn đối chiếu.
 
 ## INGEST: tiêu hoá tài liệu thành tri thức
 

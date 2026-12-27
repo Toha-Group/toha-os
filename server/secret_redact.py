@@ -33,6 +33,25 @@ _DB_CONN_RE = re.compile(
     re.IGNORECASE,
 )
 
+# ---- a key in an answer to a customer (2026-12-27) ----
+_JWT_WHOLE_RE = re.compile(r"(?<![\w/=?&.%-])eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")
+_PRIVATE_KEY_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
+_PLACEHOLDER_PASSWORDS = {"password", "pass", "passwd", "pwd", "secret", "matkhau", "mật_khẩu", "your_password", "yourpassword"}
+
+
+def holds_key(text: str) -> bool:
+    """Is there a working key in `text`? Unlike `redact_secrets` (which may hide too much, that costs a log nothing) this
+    stops a message, so an example ("sk-your-api-key", "postgres://user:password@host") and a token inside a link pass."""
+    t = str(text or "")
+    if _PRIVATE_KEY_RE.search(t) or _JWT_WHOLE_RE.search(t):
+        return True
+    keys = [m.group(1) for m in _SECRET_PREFIX_RE.finditer(t)] + [m.group(3) for m in _TELEGRAM_BOT_RE.finditer(t)]
+    if any(re.search(r"\d", k) and len(set(k)) >= 10 for k in keys):
+        return True
+    return any(m.group(2).lower() not in _PLACEHOLDER_PASSWORDS and len(set(m.group(2)) - set("*x.<>{}[]$")) >= 4
+               and not m.group(2).startswith(("<", "$", "{", "[")) for m in _DB_CONN_RE.finditer(t))
+
+
 def _mask_secret(token: str) -> str:
     """head6...tail4 nếu đủ dài, ngược lại '***' để không leak token ngắn."""
     if not token or len(token) < 18:

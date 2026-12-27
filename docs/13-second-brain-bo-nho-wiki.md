@@ -123,6 +123,22 @@ Nếu bạn đã có sẵn một kho ghi chú `.md` ở đâu đó trên máy (v
 
 Danh sách folder ngoài được TOHA tự dọn: entry nào trùng đường dẫn với một brain thật, hoặc trỏ tới thư mục đã bị xoá khỏi ổ đĩa, sẽ tự biến khỏi menu. Trường hợp không kiểm chứng được (server chớp lỗi) thì entry được giữ nguyên, không xoá nhầm.
 
+### Nối kho Obsidian trên máy
+
+Cách này tiện hơn nút 📁 khi kho của bạn đã mở trong Obsidian trên chính máy chạy TOHA.
+
+1. Mở khung chọn brain, bấm **Nối kho Obsidian có sẵn**. TOHA liệt kê các kho Obsidian đang biết.
+2. Bấm vào kho, tick những **thư mục bot trả lời khách được đọc**. Không tick gì thì bot khách không đọc được gì.
+3. Bấm **Nối kho**.
+
+Kho nằm nguyên chỗ cũ, TOHA không cài thêm gì và không sắp xếp lại. Nhóm chat ghi vào kho này nằm riêng trong thư mục `Bộ não nhóm TOHA`. Bấm **Ngắt nối** thì chỉ gỡ mối nối, file trong kho giữ nguyên.
+
+Cần biết trước:
+
+- Tick chỉ chặn bot trả lời khách. Bot ở mức **Toàn quyền** và chính bạn khi trò chuyện vẫn đọc được cả kho.
+- Kho đã nối **không** đi theo sao lưu GitHub của TOHA. Hãy sao lưu kho theo cách bạn đang làm.
+- Kho có Git riêng thì ghi chú nhóm chat sẽ đi theo nơi Git đó đẩy lên.
+
 ### Xoá một brain (vào thùng rác, giữ 30 ngày)
 
 Xoá brain **không phải là mất vĩnh viễn**. TOHA chuyển cả thư mục vào thùng rác cục bộ rồi mới dọn hẳn sau 30 ngày. Đồng thời TOHA ghi một "giấy báo tử" để việc xoá lan sang mọi máy đang đồng bộ chung, và nếu bạn đã bật sao lưu GitHub thì lệnh xoá được đẩy lên remote ngay chứ không chờ chu kỳ.
@@ -218,6 +234,16 @@ Vòng này nay chạy tự động ở tầng server sau mỗi lượt chat (có
 Điểm quan trọng của vòng này: TOHA phân biệt rõ hai thứ. Sự thật về bạn và doanh nghiệp vào `memory/facts/`. Còn khái niệm, framework, quy trình dùng lại được thì chưng cất thành trang Wiki (có `[[wikilink]]`). Cái nào ra cái nấy, nhờ vậy đồ thị tri thức dày lên chứ không lẫn lộn với ghi chú cá nhân.
 
 Bật/tắt, chọn chế độ ghi, chọn học cái gì, bấm học ngay, xem "TOHA đã tự học gì" và hoàn tác một lần học: tất cả ở trang **Tự học**. Xem [Tự học](22-tu-hoc.md).
+
+## Bộ não nhóm: nhóm chat thành ghi chú
+
+Plugin **Bộ não nhóm** đọc những nhóm chat bạn bật, lưu tin gốc và nhờ AI rút ra quyết định, việc cần làm, kiến thức, khách hàng. Mỗi ý đều dẫn về tin gốc. TOHA che mật khẩu, mã OTP, khóa API và số thẻ trước khi ghi, và gỡ tin đã thu hồi.
+
+- **Hồ sơ nhóm:** nhóm để làm gì, ai giữ vai trò gì, điều gì chưa rõ. Vai trò AI đoán thì ghi là đoán. Bot trả lời trong nhóm có đọc hồ sơ này.
+- **Lời dặn của bạn:** gõ ngay trong ô của nhóm, mỗi dòng một ý. Lời bạn dặn luôn đúng hơn phần TOHA tự viết.
+- **Lời của bot không thành kiến thức:** bot nói sai giá thì câu đó không vào ghi chú. Chỉ lời của người trong nhóm mới được tính.
+- **Đọc tệp (mặc định tắt):** tick ở từng nhóm Zalo cá nhân để AI đọc cả PDF, Word, Excel, CSV gửi vào nhóm. Mỗi lần gọi AI đọc tối đa 3 tệp và 6.000 ký tự mỗi tệp. Tệp có nhắc tới mật khẩu, mã hay khóa thì TOHA bỏ qua cả tệp. Nội dung tệp không được lưu riêng.
+- **Nhắc việc:** mỗi việc có hạn được nhắc trước một ngày, đúng ngày, và một lần khi quá hạn, sau 8 giờ sáng. Lời nhắc vào chuông TOHA của bạn, **không** nhắn vào nhóm. Tích xong việc trong Obsidian thì TOHA thôi nhắc. Ngày hạn do AI đọc từ tin nhắn nên lời nhắc kèm luôn câu gốc để bạn đối chiếu.
 
 ## INGEST: tiêu hoá tài liệu thành tri thức
 

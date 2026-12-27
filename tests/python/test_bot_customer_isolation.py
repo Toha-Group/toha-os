@@ -84,6 +84,17 @@ check("a word that merely contains the folder name is not a leak",
 check("a clean answer passes", chatbot_runtime.leak_notice("Dạ shop còn hàng ạ") == "")
 check("short folders every Docker install has (/app, /data) are not treated as this server's",
       chatbot_runtime.leak_notice("Anh chạy docker exec toha ls /data hoặc /app nhé", {"brain": "/data"}) == "")
+GLUE = "".join      # no key-shaped text stands in this file
+keys = [GLUE(("s", "k-", "ant-api03-Qm7Zt4Lw9Xb2Kc")), GLUE(("AI", "za", "Syd8Kq2Lm5Np7Rt1Vx4Zb9Wc3Hf6Jg0")),
+        GLUE(("7123456789", ":AA", "Hk3mQ9xT2vL7pR4nW8sB1dF6gJ5cZ0y")), "postgres://shop:R4u-muong@db.local/shop",
+        GLUE(("ey", "Jhbk3iOiJIUzI1", ".eyJzdWIiOiIxMjM0", ".dQw4w9WgXcQabc")), GLUE(("-----BEGIN RSA ", "PRIVATE KEY-----"))]
+held = [chatbot_runtime.leak_notice(f"Dạ khóa đây ạ: {k} nhé") for k in keys]
+check("an answer that holds a working key is held back", all(held), [bool(h) for h in held])
+check("...and the notice to the owner does not repeat it", not any(k in h for k, h in zip(keys, held)))
+check("examples, order numbers and links pass", not any(map(chatbot_runtime.leak_notice, (
+    "Anh điền sk-your-api-key-here vào ô đó", "Dạng sk-xxxxxxxxxxxxxxxxxxxx nhé", "postgres://user:password@localhost/db",
+    "redis://:<mật khẩu>@host", "Mã đơn 123456789:HN-0045 ạ", "Wifi quán: hoahong2026",
+    "https://example.com/dat-lich?t=eyJhbk3iOiJIUzI1.eyJzdWIiOiIxMjM0.dQw4w9WgXcQabc"))))
 rt = (SERVER / "chatbot_runtime.py").read_text(encoding="utf-8")
 check("the guard sits with the engine-notice gate, so a hit is a failed turn the owner is told about",
       "if isinstance(out, dict) and leak_notice(out.get(\"text\"), cfg):" in rt

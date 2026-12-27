@@ -1287,6 +1287,9 @@ def create_bot(data: dict) -> tuple[Optional[str], str]:
             "escalate_private": clean_escalate_private(data.get("escalate_private")),
             # Out of quota: answer on the next model of the Models order (issue #1996). Default off.
             "quota_fallback": clean_bat(data.get("quota_fallback")),
+            # The bot writes to its owner on the channel, and every reply waits for the owner (owner_desk.py). Default off.
+            "ask_owner": clean_bat(data.get("ask_owner")),
+            "approve_first": clean_bat(data.get("approve_first")),
             # Seconds to wait for a customer to finish typing in a private chat, every channel (issue #1873).
             "quiet_wait_s": clean_quiet_wait(data.get("quiet_wait_s")),
             # Random reply time in seconds, [min, max] (2026-12-04). None = not set: 3 to 10 (`reply_delay_of`).
@@ -1339,7 +1342,7 @@ _PATCHABLE = ("name", "icon", "groups", "people", "audience", "reply_when", "han
               "nguon_tra_loi", "muc_quyen", "ngon_ngu", "account_ids", "reply_policy", "gio_truc",
               "nhuong_tay_phut", "ngoai_le", "nhan_ket_ban", "skip_labels", "pancake_only_labels", "blocked",
               "group_typing", "bell_gap_min", "escalate_private", "quiet_wait_s", "quota_fallback",
-              "reply_delay_s")
+              "reply_delay_s", "ask_owner", "approve_first")
 # `channel` CỐ Ý đứng ngoài danh sách trắng. Đổi kênh của một bot đã tạo là đổi sang một CON
 # BOT KHÁC: token khác, danh tính khác, khách khác, và cả đống id nhóm đang lưu lập tức vô
 # nghĩa. Cho sửa tại chỗ thì bản ghi còn nguyên tên và lịch sử của con cũ trong khi nó đã là
@@ -1471,6 +1474,8 @@ def update_bot(bot_id: str, patch: dict) -> tuple[bool, str]:
                     b["escalate_private"] = clean_escalate_private(v)
                 elif k == "quota_fallback":
                     b["quota_fallback"] = clean_bat(v)
+                elif k in ("ask_owner", "approve_first"):
+                    b[k] = clean_bat(v)
                 elif k == "quiet_wait_s":
                     # Blank clears it (the default); an unreadable value keeps the old one, like bell_gap_min.
                     if str(v if v is not None else "").strip() == "":

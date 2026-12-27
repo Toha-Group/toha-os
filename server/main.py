@@ -289,6 +289,7 @@ import brain_ident       # one brain, many spellings ("brain", absolute path), #
 import channels          # sổ đăng ký kênh của Hộp thư hội thoại (0.61.0)
 import conversations     # Hộp thư hội thoại khách: kho khách -> hội thoại -> tin (Chatbot V2)
 import group_brain_bridge  # the background model and the event loop, lent to the Group Brain plugin (2026-12-25)
+import owner_desk  # the bot asks its owner on the channel, the owner answers by number (2026-12-27)
 import customer_profile  # what a bot remembers about one customer, written by the background model (2026-11-12)
 import customer_avatar  # a bot looks at a customer's profile picture once, to address them right (2026-11-30)
 import zalo_personal_channel   # Hộp thư hội thoại: đọc tin Zalo cá nhân từ MCP theo cursor
@@ -999,7 +1000,8 @@ def _brain_memory_dir(brain: str) -> Path:
         root = Path(_brain_root(brain))
     mem = _thu_muc_bo_nho(root)
     try:
-        _gop_memory_lac_chu_hoa(root, mem)
+        if not connected_vaults.is_connected(root):     # nothing of the owner's own vault is moved
+            _gop_memory_lac_chu_hoa(root, mem)
     except Exception as e:
         print(f"[memory hoa-thường] {e}", file=__import__('sys').stderr)
     try:
@@ -12003,7 +12005,9 @@ async def health(request: Request):
 # Lời gọi register PHẢI nằm đúng chỗ này - Starlette khớp route theo thứ tự đăng ký và
 # tests/python/route_table.json khoá cả thứ tự, nên dời lên/xuống là test bảng route đỏ.
 # _default_brain_dir truyền dưới dạng lambda vì nó được định nghĩa BÊN DƯỚI dòng này.
+import connected_vaults   # noqa: E402
 import routes.graph as graph_routes   # noqa: E402
+import routes.vaults as vault_routes   # noqa: E402
 graph_routes.register(app, graph_routes.GraphDeps(
     default_brain_dir=lambda: _default_brain_dir(),
     vault_path=lambda: OBSIDIAN_VAULT_PATH,
@@ -12341,7 +12345,8 @@ def _brain_sub(root, new_name: str, old_rel: str) -> Path:
     old = root / old_rel
     if old.is_dir():
         return old
-    new.mkdir(parents=True, exist_ok=True)
+    if not connected_vaults.is_connected(root):     # the owner's vault gets a folder when something is saved in it
+        new.mkdir(parents=True, exist_ok=True)
     return new
 
 def _resolve_subfolder(root: str, name_regex: str, default_name: str) -> str:
@@ -12781,9 +12786,20 @@ def vault_check(brain: str = Query("brain")):
     items = _check_structure(root)
     missing = [i for i in items if not i["present"]]
     missing_essential = [i for i in missing if i["essential"]]
+    if connected_vaults.is_connected(root):     # it keeps its own layout: the page must not ask to rebuild it
+        missing = missing_essential = []
     return {"root": str(root), "items": items,
             "ok": len(missing_essential) == 0, "missing": len(missing),
             "missing_essential": len(missing_essential)}
+
+def _hands_off_vault(root):
+    """Refusal for whatever would add folders to, or move folders of, an Obsidian vault the owner connected."""
+    if not connected_vaults.is_connected(root):
+        return None
+    return JSONResponse({"ok": False, "error": localefmt.chu(
+        "Đây là kho Obsidian của bạn, TOHA giữ nguyên cách sắp xếp trong kho.",
+        "This is your own Obsidian vault. TOHA leaves its layout as it is.")}, status_code=409)
+
 
 @app.post("/vault/init")
 async def vault_init(brain: str = Form("brain")):
@@ -12791,6 +12807,9 @@ async def vault_init(brain: str = Form("brain")):
     mới tạo (đủ bộ: cấu trúc + memory seed + schema/wiki nav + năng lực HỆ THỐNG + index) →
     vault ngoài chọn qua path: cũng có đầy đủ chức năng mặc định, không còn bản seed thiếu."""
     root = Path(_brain_root(brain))
+    refused = _hands_off_vault(root)
+    if refused:
+        return refused
     missing = [i["label"] for i in _check_structure(root) if not i["present"]]
     try:
         _ensure_brain_scaffold(root)
@@ -12805,6 +12824,9 @@ async def brain_migrate(brain: str = Form("brain")):
     AN TOÀN: chỉ MOVE khi nguồn tồn tại VÀ đích chưa có (không ghi đè, chạy lại nhiều lần vô hại)."""
     import shutil
     root = Path(_brain_root(brain))
+    refused = _hands_off_vault(root)
+    if refused:
+        return refused
     moved, skipped = [], []
     for old_rel, new_rel in [("TOHA/agents", "agents"), ("TOHA/workflows", "workflows"), ("Memory", "memory")]:
         src, dst = root / old_rel, root / new_rel
@@ -12898,7 +12920,8 @@ def _list_brains_sync() -> dict:
             out.append({"name": p.name, "label": brain_label.display(p), "path": str(p), "notes": notes,
                         "notes_capped": notes >= _BRAINS_MD_CAP,
                         "is_default": is_default, "parent": main.name if main is not None else "",
-                        "shared": p.name in open_ones})      # may coworkers of the other brains read it
+                        "shared": p.name in open_ones,       # may coworkers of the other brains read it
+                        "vault": connected_vaults.is_connected(p)})   # an Obsidian vault kept elsewhere, only linked here
     except Exception as e:
         return {"dir": str(base), "brains": [], "error": str(e)}
     # Counts of brains that are gone are dropped, so the memory never outgrows the list of brains.
@@ -12918,6 +12941,9 @@ async def list_brains():
     """Liệt kê mọi brain trong BRAINS_DIR (mỗi folder con = 1 brain) + số note .md.
     Dropdown chọn brain đổ từ đây (server-side) thay vì localStorage."""
     return await asyncio.to_thread(_list_brains_sync)
+
+
+vault_routes.register(app, lambda n: _safe_brain_name(n), lambda: _brain_paths_changed())
 
 
 @app.post("/brains/order")
@@ -22565,6 +22591,10 @@ async def _start_scheduler():
                              notify=lambda text, channel="": _bo_vao_hom_thu("", text, kind="system", source="chatbot",
                                                                              label=localefmt.chu("Chatbot", "Chatbot"),
                                                                              level="urgent", channel=channel))
+        # 2026-12-27: the bot asks its owner on the channel, and the owner's numbered answer goes to the customer.
+        owner_desk.wire(tell=conversations_routes.bot_tells, send_draft=conversations_routes.send_draft,
+                        pass_on=lambda conv, text: conversations_routes.owner_reply(conv, text, via="owner_desk", take_over=False),
+                        learn=chatbot_runtime.learn_from_owner)
         chatbot_reply_policy.wire(ask=_reply_policy_ask)
         chatbot_reply_policy_review.wire(ask=_reply_policy_review_ask, notify=_reply_policy_notify,
                                          write_feedback=_reply_policy_write_feedback, get_bot=chatbot_store.get_bot)
@@ -22595,7 +22625,10 @@ async def _start_scheduler():
     try:
         # The Group Brain plugin archives groups on its own clock, so the plugins load now instead of when someone
         # first opens the dashboard.
-        group_brain_bridge.wire(ask=_group_brain_ask, paused=_side_work_paused, loop=asyncio.get_running_loop())
+        group_brain_bridge.wire(
+            ask=_group_brain_ask, paused=_side_work_paused, loop=asyncio.get_running_loop(),
+            notify=lambda text: _notify_owner("", text, kind="system", source="group-brain", group="reminder",
+                                              label=localefmt.chu("Bộ não nhóm", "Group Brain")))
         asyncio.create_task(asyncio.to_thread(plugins_host.ensure_shared_loaded))
     except Exception as e:
         print(f"[group brain start] {type(e).__name__}: {e}", file=__import__('sys').stderr)
@@ -38971,7 +39004,8 @@ async def chatbots_create(request: Request, name: str = Form(...), agent_slug: s
                           group_typing: str = Form(""), bell_gap_min: str = Form(""),
                           escalate_private: str = Form(""),
                           quiet_wait_s: str = Form(""), quota_fallback: str = Form(""),
-                          reply_delay_s: str = Form("")):
+                          reply_delay_s: str = Form(""), ask_owner: str = Form(""),
+                          approve_first: str = Form("")):
     # Bot sống TRONG một brain: Agent nó dùng và tài liệu nó đọc là cùng một chỗ. Nhận cả hai
     # tên tham số và tự bù cho nhau, nên người gọi chỉ cần gửi một cái.
     br = (brain or agent_brain or "").strip()
@@ -39025,6 +39059,8 @@ async def chatbots_create(request: Request, name: str = Form(...), agent_slug: s
         "reply_delay_s": reply_delay_s,
         # Out of quota: answer on the next model of the Models order (issue #1996): "1" / "0", blank = off.
         "quota_fallback": quota_fallback,
+        # The bot writes to its owner on the channel; every reply waits for the owner (owner_desk.py): "1" / "0".
+        "ask_owner": ask_owner, "approve_first": approve_first,
     })
     if err:
         return JSONResponse({"ok": False, "error": err}, status_code=400)

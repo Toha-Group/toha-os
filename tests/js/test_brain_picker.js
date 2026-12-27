@@ -157,3 +157,24 @@ check("the rename form carries the switch that opens a brain to the others' cowo
   }
 });
 if (process.exitCode) process.exit(process.exitCode);
+
+// Connected Obsidian vaults (2026-12-27).
+check("the footer opens the vaults, and a connected vault offers only what bots may read", () => {
+  const src = read("brain-picker.js");
+  assert.ok(src.includes('data-foot="vaults"'));
+  const row = src.indexOf('if (x.vault) return actBtn("vault"');
+  assert.ok(row > 0 && row < src.indexOf('actBtn("default", "star"'), "no rename, star or delete on the owner's own vault");
+});
+check("nothing is ticked for the owner, and only ticked folders are sent", () => {
+  const src = read("brain-picker.js");
+  assert.ok(src.includes('data-in="vault-tick"'));
+  assert.ok(src.includes("read: Object.keys(vlt.ticks).filter(function (k) { return vlt.ticks[k]; })"));
+});
+check("every vault text exists in both languages", () => {
+  const src = read("brain-picker.js"), used = [...new Set(src.match(/bpick\.vault\w*/g))];
+  assert.ok(used.length > 15);
+  for (const lang of ["vi", "en"]) {
+    const texts = JSON.parse(read("i18n/" + lang + ".json"));
+    assert.deepEqual(used.filter((k) => !texts[k]), [], lang);
+  }
+});

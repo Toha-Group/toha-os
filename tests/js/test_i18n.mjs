@@ -183,7 +183,8 @@ for (const [ten, o] of [["vi.json", vi], ["en.json", en]]) {
     for (const m of src.matchAll(TEN_HAM)) {
       if (!m[1].includes(".")) continue;   // "ok", "vi" ... là tham số thường, không phải khoá
       soKhoa++;
-      if (!(m[1] in vi)) thieuJs.push(`${f}:${m[1]}`);
+      // t(key, { count }) đọc "key.one" / "key.other", nên khoá đếm chỉ cần có bản ".other".
+      if (!(m[1] in vi) && !(m[1] + ".other" in vi)) thieuJs.push(`${f}:${m[1]}`);
     }
   }
   check("mọi khoá t(...)/tw(...) trong JS đều có trong vi.json", thieuJs.length === 0,

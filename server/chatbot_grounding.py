@@ -30,6 +30,8 @@ import unicodedata
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
+import connected_vaults
+
 DUOI = (".md", ".txt", ".markdown")
 
 # Thư mục KHÔNG được tính là tri thức của bot.
@@ -69,7 +71,8 @@ GROUP_BRAIN_TOP = frozenset(unicodedata.normalize("NFC", x).casefold() for x in 
 def is_group_brain(top: str) -> bool:
     """Is `top`, the first part of a path inside a brain, something Group Brain writes? A Mac or a synced folder may
     spell the accents in another Unicode form, and macOS and Windows ignore a name's case."""
-    return unicodedata.normalize("NFC", str(top)).rstrip(". ").casefold() in GROUP_BRAIN_TOP
+    name = unicodedata.normalize("NFC", str(top)).rstrip(". ").casefold()
+    return name in GROUP_BRAIN_TOP or name == connected_vaults.fold(connected_vaults.GROUP_DIR)
 
 
 # File QUY ƯỚC VẬN HÀNH của chính TOHA, seed vào MỌI brain (xem meta_tools.ensure_brain_pattern).
@@ -190,6 +193,7 @@ def _walk(root: Path) -> list:
     the same rules as `_ung_vien` (a dot folder anywhere, a `BO_QUA` folder outside `rieng-theo-nhom/`, `agents/` and
     `workflows/` at the root), so the result is the same set of files; `_ung_vien` still applies every rule itself."""
     out = []
+    ticked_only = connected_vaults.touches(root)
     for dirpath, dirnames, filenames in os.walk(root, onerror=None):
         parts = Path(dirpath).relative_to(root).parts
         scoped = bool(parts) and parts[0].lower() == SCOPED_DIR
@@ -202,6 +206,8 @@ def _walk(root: Path) -> list:
                 keep.append(d)
                 continue
             if not scoped and (low in BO_QUA or (not parts and (low in BO_QUA_GOC or is_group_brain(d)))):
+                continue
+            if ticked_only and connected_vaults.closed(Path(dirpath) / d):
                 continue
             keep.append(d)
         dirnames[:] = keep
@@ -252,8 +258,11 @@ def _ung_vien(root: Path, files: Optional[Iterable[str]] = None):
         it = sorted(_walk(root) if files is None else _bot_paths(root, files))
     except OSError:
         return
+    ticked_only = connected_vaults.touches(root)
     for p in it:
         if p.suffix.lower() not in DUOI or not p.is_file():
+            continue
+        if ticked_only and connected_vaults.closed(p):      # an Obsidian vault: only the folders its owner ticked
             continue
         thu_muc = p.relative_to(root).parts[:-1]
         if thu_muc and thu_muc[0].lower() == SCOPED_DIR:

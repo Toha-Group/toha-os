@@ -51,6 +51,7 @@ from pathlib import Path
 from typing import Optional
 
 import yaml
+import connected_vaults
 import fastyaml
 
 PROJECT_ROOT = Path(__file__).parent.parent
@@ -398,7 +399,7 @@ def mirror_skills(root) -> None:
     root = Path(root)
     canonical = root / "skills"
     mirror = root / ".claude" / "skills"
-    if not canonical.is_dir():
+    if not canonical.is_dir() or connected_vaults.is_connected(root):
         return
     try:
         key = str(root.resolve())
@@ -575,6 +576,8 @@ def sync_brain(brain_root) -> dict:
     Trả {"ok", "installed": [...], "updated": [...], "kept_user": [...]}."""
     root = Path(brain_root)
     result = {"ok": True, "installed": [], "updated": [], "kept_user": []}
+    if connected_vaults.is_connected(root):
+        return result      # the owner's own Obsidian vault: nothing installed in it, nothing moved
     with _LOCK:
         # (1) Migrate legacy .claude/skills → canonical skills/ TRƯỚC khi cài skill hệ thống,
         #     để skill hệ thống user đã TẮT (đã migrate cả cây .disabled) không bị cài lại BẬT.

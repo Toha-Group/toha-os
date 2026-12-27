@@ -70,6 +70,48 @@ def _record_zalo_group(account_id: str, chat_id: str) -> str:
     return ""
 
 
+OWN_RULE = "group-brain-"        # the owner's words written on this page, among the chat's other rules
+OWN_LINES = 10
+
+
+def _own_words(channel: str, account: str, chat: str) -> tuple[int, dict]:
+    """(conversation id, {rule key: line}) of what the owner wrote about this group on this page."""
+    import conversations
+    cid = conversations.conversation_id_of(channel, account, chat)
+    rules = conversations.taught_rules(conversations.chi_tiet(cid) or {}) if cid else []
+    return cid, {r["key"]: r["text"] for r in rules if str(r.get("key") or "").startswith(OWN_RULE)}
+
+
+def _save_own_words(body: dict) -> dict:
+    """Keep the owner's words about one group, one rule per line. All or nothing: a text that does not fit is refused."""
+    import conversations
+    channel, account, chat = (str(body.get(k) or "").strip() for k in ("channel", "account_id", "chat_id"))
+    if not tb_runtime.is_group(channel.lower(), account, chat):
+        return {"ok": False, "error": localefmt.chu("Không thấy nhóm này trong hộp thư", "This group is not in the inbox")}
+    lines = [" ".join(x.split()) for x in str(body.get("text") or "").splitlines() if x.strip()]
+    cid, old = _own_words(channel.lower(), account, chat)
+    others = len(conversations.taught_rules(conversations.chi_tiet(cid) or {})) - len(old)
+    room = min(OWN_LINES, conversations.TAUGHT_RULES_MAX - others)
+    most = conversations.TAUGHT_RULE_CHARS
+    if len(lines) > room or any(len(x) > most for x in lines):
+        return {"ok": False, "error": localefmt.chu(f"Tối đa {room} dòng, mỗi dòng {most} ký tự", f"At most {room} lines of {most} characters")}
+    for key in old:
+        conversations.remove_taught_rule(cid, key)
+    for n, line in enumerate(lines):
+        if not conversations.add_taught_rule(cid, f"{OWN_RULE}{n}", line):
+            return {"ok": False, "error": localefmt.chu("Chưa lưu được lời dặn", "Your instructions could not be saved")}
+    return {"ok": True}
+
+
+def _profile_row(st: dict) -> dict:
+    p = st.get("profile") or {}
+    from tb_vault import LABELS
+    kinds = LABELS[tb_runtime.note_lang()]["profile_kinds"]
+    return {"kind": kinds.get(p.get("kind") or "", ""), "about": p.get("about") or "",
+            "people": [{"name": r["name"], "role": r["role"], "sure": r["sure"]} for r in (p.get("people") or {}).values()],
+            "ask": [q["text"] for q in p.get("ask") or []]}
+
+
 def _caller() -> dict:
     """Who asks, from the turn the server itself recorded. Never from the tool's arguments: the model writes those, and
     in a group chat any member can tell it what to write. No turn means nobody, so no notes."""
@@ -143,10 +185,14 @@ def _http_status(request, ctx):
             "last_distilled_at": float(st.get("last_distilled_at") or 0.0),
             "last_error": str(st.get("last_error") or ""),
             "retry_at": float(st.get("retry_at") or 0.0),
+            "profile": _profile_row(st),
+            "read_files": bool(cfg.get("read_files")),
+            "own_words": "\n".join(_own_words(item["channel"], item["account_id"], item["chat_id"])[1].values()) if cfg.get("enabled") else "",
         })
     return {
         "ok": True,
         "working": runtime.working,
+        "remind": runtime.store.config.get("remind", True) is not False,
         "zalo_risk_accepted": bool(runtime.store.config.get("zalo_risk_accepted")),
         "brains": [{"id": b["id"], "label": b["label"]} for b in brains],
         "groups": rows,
@@ -190,6 +236,27 @@ async def _http_update_group(request, ctx):
     return await asyncio.to_thread(_save_group, body if isinstance(body, dict) else {})
 
 
+async def _http_own_words(request, ctx):
+    import asyncio
+    body = await request.json()
+    return await asyncio.to_thread(_save_own_words, body if isinstance(body, dict) else {})
+
+
+async def _http_read_files(request, ctx):
+    """Its own switch, apart from `_save_group`: stopping it must work while Zalo is disconnected."""
+    body = await request.json()
+    ok = isinstance(body, dict) and tb_runtime.shared().store.set_read_files(str(body.get("key") or ""), body.get("on") is True)
+    return {"ok": True} if ok else {"ok": False, "error": localefmt.chu("Không thấy nhóm này", "This group was not found")}
+
+
+async def _http_remind(request, ctx):
+    body = await request.json()
+    store = tb_runtime.shared().store
+    store.config["remind"] = isinstance(body, dict) and body.get("on") is True
+    store.save_config()
+    return {"ok": True}
+
+
 def _http_distill(request, ctx):
     tb_runtime.shared().distill_soon()
     return {"ok": True}
@@ -198,6 +265,8 @@ def _http_distill(request, ctx):
 def register(ctx):
     runtime = tb_runtime.shared()
     runtime.start()
+    import group_brain_bridge
+    group_brain_bridge.lend_profile(tb_runtime.bot_profile)
     ctx.on_unload(runtime.stop)
     ctx.register_tool(
         "toha_brain_search",
@@ -219,4 +288,7 @@ def register(ctx):
     ctx.register_http("", _http_page, methods=("GET",))
     ctx.register_http("api/status", _http_status, methods=("GET",))
     ctx.register_http("api/group", _http_update_group, methods=("POST",))
+    ctx.register_http("api/own-words", _http_own_words, methods=("POST",))
+    ctx.register_http("api/read-files", _http_read_files, methods=("POST",))
+    ctx.register_http("api/remind", _http_remind, methods=("POST",))
     ctx.register_http("api/distill", _http_distill, methods=("POST",))

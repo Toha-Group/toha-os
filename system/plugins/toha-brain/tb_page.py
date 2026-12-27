@@ -54,6 +54,25 @@ def _strings() -> dict:
                       "Turning a group off here stops the notes. To stop saving its Zalo messages at all, untick it on the "
                       "Chatbot page."),
         "failed": t("Không lưu được", "Could not save"),
+        "profile": t("Hồ sơ nhóm và lời dặn", "Group profile and your instructions"),
+        "profile_none": t("Chưa có hồ sơ. TOHA viết dần khi chưng cất tin mới của nhóm.",
+                          "No profile yet. TOHA writes it as it distills new messages of the group."),
+        "guess": t(" (đoán)", " (a guess)"),
+        "ask": t("TOHA cần bạn cho biết", "TOHA needs you to say"),
+        "own": t("Lời dặn của bạn về nhóm này", "Your instructions for this group"),
+        "own_hint": t("Mỗi dòng một ý. Lời dặn đúng hơn mọi phần TOHA tự viết. Bot trả lời trong nhóm cũng làm theo, nên đừng "
+                      "ghi điều nhóm không được biết.",
+                      "One point per line. This ranks above what TOHA works out. The bot answering in the group follows it "
+                      "too, so leave out what the group must not know."),
+        "own_ph": t("Ví dụ: Chị Lan là kế toán. Giá sỉ phải hỏi tôi trước.", "Example: Lan is the accountant. Ask me before giving wholesale prices."),
+        "files": t("Đọc cả tệp Word, Excel, PDF gửi vào nhóm (chỉ Zalo cá nhân). Nội dung tệp được gửi cho AI. Tệp có nhắc tới "
+                   "mật khẩu hay mã thì TOHA bỏ qua.",
+                   "Also read Word, Excel and PDF files sent to the group (personal Zalo only). Their text goes to the AI. "
+                   "TOHA skips a file that speaks of passwords or codes."),
+        "remind": t("Nhắc tôi việc trong nhóm sắp tới hạn (vào chuông TOHA, không nhắn vào nhóm)",
+                    "Remind me of group tasks that are nearly due (in the TOHA bell, never in the group)"),
+        "save": t("Lưu lời dặn", "Save instructions"),
+        "saved": t("Đã lưu", "Saved"),
         "offline": t("Không đọc được trạng thái, đang thử lại...", "Cannot read the status, trying again..."),
     }
 
@@ -97,6 +116,12 @@ _HTML = """<!doctype html>
   .notice { background: var(--tint); border-radius: 10px; padding: 12px; margin: 0 0 12px; white-space: pre-wrap; }
   select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); max-width: 220px; }
   input[type=checkbox] { width: 20px; height: 20px; }
+  details { margin-top: 8px; max-width: 460px; }
+  summary { cursor: pointer; color: var(--link); font-size: 14px; }
+  details ul { margin: 6px 0; padding-left: 20px; }
+  details p { margin: 6px 0; }
+  textarea { font: inherit; width: 100%; box-sizing: border-box; min-height: 84px; padding: 8px 10px; border-radius: 8px;
+             border: 1px solid var(--line); background: var(--card); color: var(--text); }
   @media (max-width: 640px) {   /* a phone: one block per group, the switch beside its name */
     thead { display: none; }
     tr { display: grid; grid-template-columns: 1fr auto; padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -111,7 +136,7 @@ _HTML = """<!doctype html>
   <header><div><h1 id="title"></h1><p class="muted" id="subtitle"></p></div><button id="distill"></button></header>
   <p class="bad" id="problem" role="alert"></p>
   <section><h2 id="readyTitle"></h2><div id="ready"></div></section>
-  <section><h2 id="groupsTitle"></h2><div id="groups"></div><p class="muted" id="offNote"></p></section>
+  <section><h2 id="groupsTitle"></h2><label class="muted"><input type="checkbox" id="remind"> <span id="remindText"></span></label><div id="groups"></div><p class="muted" id="offNote"></p></section>
   <section><h2 id="noticeTitle"></h2><p class="notice" id="notice"></p><button class="ghost" id="copy"></button></section>
   <section><h2>Telegram</h2><p style="margin:0" id="telegram"></p></section>
 </main>
@@ -159,10 +184,63 @@ function drawSteps(items) {
   }));
 }
 
+const openProfiles = new Set(), drafts = new Map();      // a redraw keeps what is open and what is half typed
+
+function profileBox(g) {
+  const box = el("details"), p = g.profile;
+  box.open = openProfiles.has(g.key);
+  box.ontoggle = () => { openProfiles[box.open ? "add" : "delete"](g.key); };
+  box.append(el("summary", T.profile));
+  const about = [p.kind, p.about].filter(Boolean).join(". ");
+  if (about) box.append(el("p", about));
+  if (p.people.length) {
+    const list = el("ul");
+    list.append(...p.people.map((x) => el("li", x.name + ": " + x.role + (x.sure ? "" : T.guess))));
+    box.append(list);
+  }
+  if (!about && !p.people.length) box.append(el("p", T.profile_none, "muted"));
+  if (p.ask.length) {
+    const list = el("ul");
+    list.append(...p.ask.map((q) => el("li", q)));
+    box.append(el("strong", T.ask), list);
+  }
+  const label = el("label"), text = el("textarea"), save = el("button", T.save, "ghost"), said = el("span", "", "muted");
+  label.append(el("strong", T.own), text);
+  text.placeholder = T.own_ph;
+  text.value = drafts.has(g.key) ? drafts.get(g.key) : g.own_words;
+  text.oninput = () => { drafts.set(g.key, text.value); said.textContent = ""; };
+  save.onclick = async () => {
+    save.disabled = true;
+    try {
+      await post("own-words", {channel: g.channel, account_id: g.account_id, chat_id: g.chat_id, text: text.value});
+      drafts.delete(g.key);
+      g.own_words = text.value;
+      said.textContent = " " + T.saved;
+    } catch (e) { said.textContent = " " + e.message; }
+    save.disabled = false;
+  };
+  box.append(label, el("p", T.own_hint, "muted"), save, said);
+  if (g.channel === "zalo_personal") {
+    const files = el("label", "", "muted"), tick = el("input");
+    tick.type = "checkbox";
+    tick.checked = g.read_files;
+    tick.onchange = async () => {
+      try {
+        await post("read-files", {key: g.key, on: tick.checked});
+        g.read_files = tick.checked;
+      } catch (e) { tick.checked = !tick.checked; byId("problem").textContent = T.failed + ": " + e.message; }
+    };
+    files.append(tick, " " + T.files);
+    box.append(el("p"), files);
+  }
+  return box;
+}
+
 function groupRow(g, data) {
   const tr = el("tr"), name = el("td"), channel = el("td", g.channel_label), brain = el("td"), status = el("td"), on = el("td");
   name.append(el("strong", g.name));
   if (g.last_error) name.append(el("div", g.last_error, "bad"));
+  if (g.enabled) name.append(profileBox(g));
   const sel = el("select");
   for (const b of data.brains) {
     const o = el("option", b.label);
@@ -219,6 +297,7 @@ async function load() {
     byId("distill").textContent = data.working ? T.working : T.distill;
     byId("notice").textContent = data.notice_template;
     byId("telegram").textContent = data.telegram_guide;
+    byId("remind").checked = data.remind;
     const now = JSON.stringify([data.groups, data.brains, data.readiness]);
     if (now !== last) {       // redrawing only on a change keeps an open drop-down open
       last = now;
@@ -237,6 +316,10 @@ byId("distill").onclick = async () => {
   byId("distill").disabled = true;
   try { await post("distill", {}); } catch (e) { byId("problem").textContent = e.message; }
   load();
+};
+byId("remindText").textContent = T.remind;
+byId("remind").onchange = async () => {
+  try { await post("remind", {on: byId("remind").checked}); } catch (e) { byId("problem").textContent = e.message; }
 };
 byId("copy").onclick = async () => {
   await navigator.clipboard.writeText(byId("notice").textContent);

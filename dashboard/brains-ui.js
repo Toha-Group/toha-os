@@ -149,6 +149,7 @@
       opt.dataset.parent = b.parent || "";
       // May coworkers of the other brains read it (server/brain_wall.py)? Every brain is closed until the owner says so.
       opt.dataset.shared = b.shared ? "1" : "";
+      opt.dataset.vault = b.vault ? "1" : "";     // an Obsidian vault kept elsewhere, only linked (connected_vaults.py)
       // E2: for an account, whether it may write there ("1") or only read ("0"); the picker says which.
       if (member) opt.dataset.writable = b.writable ? "1" : "0";
       // D11 (2026-12-18): the account's own Sub Brain, listed first by the server; a new chat opens there.
@@ -318,7 +319,21 @@
     await loadBrains(path, false);
   }
 
+  // Obsidian vaults already on this machine (server/connected_vaults.py): list them, connect one with the folders bots
+  // may read, change those folders, disconnect. The vault's files never move.
+  async function vaultCall(act, body) {
+    try {
+      const r = await fetch("/brains/vaults" + (act ? "/" + act : ""), act
+        ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
+      const d = await r.json().catch(() => ({}));
+      if (d.ok && (act === "connect" || act === "disconnect")) await loadBrains(null, false);
+      return d.ok ? d : { ok: false, error: d.error || window.t("bpick.share_failed") };
+    } catch (e) {
+      return { ok: false, error: window.t("bpick.net_err") };
+    }
+  }
+
   loadBrains(null, true);
 
-  window.TohaBrains = { reload: () => loadBrains(null, false), create, rename, remove, forget, adopt, setDefault, share };
+  window.TohaBrains = { reload: () => loadBrains(null, false), create, rename, remove, forget, adopt, setDefault, share, vault: vaultCall };
 })();

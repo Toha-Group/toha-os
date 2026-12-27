@@ -133,6 +133,17 @@ Leaving this field empty means **the bot still answers normally** by its Agent, 
 
 To make the bot say it has no information when it finds no documents, write that rule into the bot's Agent file; this field does not do it.
 
+#### The bot asks you, and you approve before it sends
+
+Two ticks in the bot form, both off by default:
+
+- **When stuck, the bot asks me on the same channel:** the bot writes to you privately with a number. Answer right there, for example `#12 in stock, delivery on Thursday`. TOHA sends your exact words to the customer. With `#12 remember: ...` the bot answers by itself next time, `#12 skip` sends nothing, and `#` lists what is waiting.
+- **I approve every reply before it is sent:** every reply waits in the Inbox. Answer `#12 ok`, `#12 edit: new text` or `#12 skip`.
+
+First write to this account privately once, open that chat in the Inbox, press **Reply judge** and choose **Make bot owner**. Until then TOHA only rings the bell. Only people on the bot's owner list, in a private chat, are heard. A number expires after 3 days.
+
+Approval cannot stop a bot with higher permissions from using its own send tools, so keep the level at **Advice** or **Read documents**.
+
 ### Step 4: Dropping the bot into a group
 
 1. Invite the bot into the group like any member.
@@ -449,6 +460,8 @@ Instead, while the bot thinks, Telegram shows the **"typing…"** dots at the to
 **Accept friend requests and read their introduction** (since 0.172.0, personal Zalo only, off by default). Tick **Accept friend requests and read their introduction** in the Active hours section of the bot form. Once an hour TOHA asks Zalo for the account's pending friend requests (at most 24 Zalo calls a day per account, so a request may wait up to about an hour before it is accepted), accepts each one (at most 10 per round, a few seconds apart), saves the message sent with the request in the Inbox as that person's first message and hands it to the bot as if they had just written it. A complete introduction (parent name, child name, class) is not asked again; a partial one, or none, gets a question for what is missing. Why it needs switching on: the message only exists while the request is pending; once accepted (on the phone too) Zalo drops it. Outside active hours, or when the bot answers only chosen people, nothing is accepted: requests stay pending and are accepted once active hours begin. When Zalo refuses an accept the round stops and that person is left alone for a while (longer each time); after 3 failures they are skipped until TOHA restarts, so they never hold up newer requests. This runs on its own, so a slow Zalo never slows down reading messages. Needs toha-zalo 1.0.0 or later (TOHA pins 1.4.0).
 
 One place still deliberately speaks plainly: when someone calls the bot in **a group you have not allowed**, the bot says one sentence once, stating it is not enabled for this group. Staying entirely silent there would make the bot look broken with no way for you to know to click **Allow**.
+
+**A reply that exposes the server is not sent.** When the bot's text holds a folder path of the server, an API key, a token or a database password, TOHA holds it back and tells you; the customer gets nothing. It only knows the common shapes of keys, so still keep passwords out of the bot's documents.
 
 ## Rate limiting
 

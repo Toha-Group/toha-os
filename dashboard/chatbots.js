@@ -1118,6 +1118,13 @@
             '<label class="cb-gio-truc" for="cbEscPrivate"><input type="checkbox" id="cbEscPrivate"' +
               (esc0 ? " checked" : "") + '> ' + esc(window.t("cb.esc_private")) + infoBtn() + '</label>' +
             infoBody(esc(window.t("cb.hint_esc_private"))) +
+            // The owner answers on the channel itself, by number (server/owner_desk.py).
+            '<label class="cb-gio-truc" for="cbAskOwner"><input type="checkbox" id="cbAskOwner"' +
+              (b && b.ask_owner ? " checked" : "") + '> ' + esc(window.t("cb.ask_owner")) + infoBtn() + '</label>' +
+            infoBody(esc(window.t("cb.hint_ask_owner"))) +
+            '<label class="cb-gio-truc" for="cbApproveFirst"><input type="checkbox" id="cbApproveFirst"' +
+              (b && b.approve_first ? " checked" : "") + '> ' + esc(window.t("cb.approve_first")) + infoBtn() + '</label>' +
+            infoBody(esc(window.t("cb.hint_approve_first"))) +
             // Issue #1996: out of quota, answer on the next model of the Models order. Off unless ticked.
             '<label class="cb-gio-truc" for="cbQuotaFallback"><input type="checkbox" id="cbQuotaFallback"' +
               (b && b.quota_fallback ? " checked" : "") + '> ' + esc(window.t("cb.quota_fallback")) + infoBtn() + '</label>' +
@@ -1966,6 +1973,8 @@
                     nhan_ket_ban: coZaloCaNhan() && (box.querySelector("#cbNhanKetBan") || {}).checked ? "1" : "0",
                     group_typing: (box.querySelector("#cbGroupTyping") || {}).checked === false ? "0" : "1",
                     escalate_private: (box.querySelector("#cbEscPrivate") || {}).checked ? "1" : "0",
+                    ask_owner: (box.querySelector("#cbAskOwner") || {}).checked ? "1" : "0",
+                    approve_first: (box.querySelector("#cbApproveFirst") || {}).checked ? "1" : "0",
                     quota_fallback: (box.querySelector("#cbQuotaFallback") || {}).checked ? "1" : "0",
                     quiet_wait_s: quiet,
                     reply_delay_s: delay,

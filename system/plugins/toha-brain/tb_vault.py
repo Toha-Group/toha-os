@@ -6,6 +6,8 @@ import re
 from pathlib import Path
 from typing import Callable
 
+import tb_due
+import tb_profile
 from tb_text import local_time, md_inline, norm_key, redact, safe_name, short_id
 
 NEWEST_MARKER = "%% toha:newest %%"
@@ -65,6 +67,15 @@ LABELS = {
         "daily_prefix": "Nhật ký",
         "group_note_intro": "Bạn ghi chú riêng ở phần này. TOHA không sửa, và bot trong nhóm không đọc được.",
         "raw_group_prefix": "Nhóm",
+        "profile_suffix": "Hồ sơ",
+        "profile_title": "Hồ sơ nhóm",
+        "profile_intro": "Phần giữa hai dấu ẩn do TOHA tự cập nhật. Muốn sửa cho đúng thì ghi vào ô Lời dặn của nhóm ở trang Bộ não nhóm.",
+        "profile_kind": "Loại nhóm",
+        "profile_kinds": {"internal": "Nội bộ", "customers": "Có khách hàng", "partners": "Đối tác", "class": "Lớp học",
+                          "family": "Gia đình, bạn bè", "other": "Khác"},
+        "profile_people": "Ai giữ vai trò gì",
+        "profile_guess": " (đoán)",
+        "profile_ask": "Cần bạn cho biết",
         "kinds": {"image": "(ảnh)", "sticker": "(nhãn dán)", "file": "(tệp)", "video": "(video)",
                   "audio": "(tin thoại)"},
         "other_kind": "(tin không phải chữ)",
@@ -116,6 +127,15 @@ LABELS = {
         "daily_prefix": "Daily Log",
         "group_note_intro": "Write your own notes in this part. TOHA leaves it alone, and the bot in the group cannot read it.",
         "raw_group_prefix": "Group",
+        "profile_suffix": "Profile",
+        "profile_title": "Group profile",
+        "profile_intro": "TOHA updates the part between the hidden markers. To correct it, write in the group's Your instructions box on the Group Brain page.",
+        "profile_kind": "Kind of group",
+        "profile_kinds": {"internal": "Internal", "customers": "With customers", "partners": "Partners", "class": "Class",
+                          "family": "Family and friends", "other": "Other"},
+        "profile_people": "Who holds which role",
+        "profile_guess": " (a guess)",
+        "profile_ask": "TOHA needs you to say",
         "kinds": {"image": "(photo)", "sticker": "(sticker)", "file": "(file)", "video": "(video)",
                   "audio": "(voice message)"},
         "other_kind": "(not a text message)",
@@ -231,6 +251,9 @@ class GroupBrainVault:
 
     def group_file(self, group: dict) -> str:
         return f"{self.dirs['groups']}/{group['note']}.md"
+
+    def profile_file(self, group: dict) -> str:
+        return f"{self.dirs['groups']}/{group['note']} - {self.L['profile_suffix']}.md"
 
     def raw_file(self, group: dict, ts: float) -> str:
         stamp = local_time(ts, self.tz)
@@ -386,6 +409,8 @@ class GroupBrainVault:
 
     def _drop_made_from(self, state: dict, group: dict, ids: set[str], when: dict[str, str]) -> None:
         """Take the AI's lines that link to the raw messages `ids` out of the notes, and the summaries that covered them."""
+        if tb_profile.forget(group, ids):
+            self.write_profile(group)
         source = re.compile(rf"\[\[{re.escape(self.dirs['raw'] + '/' + group['note'])}/[^\]#]*#\^(m-[0-9a-f]+)\|")
         own_block = re.compile(r" \^([vqkch]-[0-9a-f]+)[ \t]*$")
         blocks: set[str] = set()
@@ -580,6 +605,7 @@ class GroupBrainVault:
                         "text": task["text"][:300],
                         "owner": task.get("owner", ""),
                         "due": task.get("due", ""),
+                        "due_date": self._due_date(task, messages),
                         "done": False,
                         "at": messages[-1].get("ts", 0),
                     })
@@ -652,6 +678,38 @@ class GroupBrainVault:
         done_list = [t for t in group.get("tasks", []) if t.get("done")][-50:]
         group["tasks"] = (open_list + done_list)[-300:]
 
+    def apply_profile(self, group: dict, batch: dict) -> None:
+        messages = batch["messages"]
+        if tb_profile.merge(group, batch["result"].get("profile") or {},
+                            lambda refs: [raw_block_id(messages[n - 1]["id"]) for n in refs],
+                            lambda refs: self.source_links(group, messages, refs)):
+            self.write_profile(group)
+
+    def write_profile(self, group: dict) -> None:
+        """The group's profile note. A note the owner deleted stays deleted, and so does a removed auto block."""
+        p, L, rel = group.get("profile") or {}, self.L, self.profile_file(group)
+        body = [AUTO_START, f"{L['raw_group_prefix']}: {wiki_link(self.group_file(group), group['note'])}"]
+        if p.get("kind"):
+            body.append(f"{L['profile_kind']}: {L['profile_kinds'][p['kind']]}")
+        if p.get("about"):
+            body += ["", f"{md_inline(p['about'], 400)} | {p['about_links']}"]
+        if p.get("people"):
+            body += ["", f"## {L['profile_people']}", ""]
+            body += [f"- **{md_inline(row['name'], 80)}**: {md_inline(row['role'], 100)}"
+                     f"{'' if row['sure'] else L['profile_guess']} | {row['links']}" for row in p["people"].values()]
+        if p.get("ask"):
+            body += ["", f"## {L['profile_ask']}", "", *(f"- {md_inline(q['text'], 250)}" for q in p["ask"])]
+        auto = "\n".join([*body, AUTO_END])
+        cur = self.read_text(rel)
+        if cur is None:
+            if not group.get("profile_created"):
+                self.write_text(rel, f"# {L['profile_title']} {group['note']}\n\n{L['profile_intro']}\n\n{auto}\n")
+                group["profile_created"] = True
+            return
+        a, b = cur.find(AUTO_START), cur.find(AUTO_END)
+        if 0 <= a < b and (new := cur[:a] + auto + cur[b + len(AUTO_END):]) != cur:
+            self.write_text(rel, new)
+
     def task_lines(self) -> dict[str, bool]:
         result: dict[str, bool] = {}
         content = self.read_text(self.tasks_file()) or ""
@@ -660,6 +718,11 @@ class GroupBrainVault:
             if m:
                 result[m.group(2)] = m.group(1) != " "
         return result
+
+    def _due_date(self, task: dict, messages: list[dict]) -> str:
+        due = task.get("due_date") or ""
+        said = local_time(max(messages[n - 1].get("ts", 0) for n in task["refs"]), self.tz)["date"]
+        return due if due and tb_due.believable(due, said) else ""
 
     def sync_tasks(self, group: dict) -> None:
         if not any(not t.get("done") for t in group.get("tasks", [])):

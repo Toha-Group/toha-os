@@ -24,6 +24,7 @@ import re
 import shutil
 import subprocess
 import time
+import unicodedata
 from pathlib import Path
 from typing import List, Optional
 
@@ -720,6 +721,21 @@ def _backup_skip(rel: str, sync_images: bool = False) -> bool:
     return True
 
 
+def _linked_tops(brains_dir) -> set:
+    """Names of the entries of the brains folder that are links: vaults the owner keeps elsewhere (connected_vaults.py).
+    They are out of the sync both ways. Copying one would push a private vault; applying a change to one would write or
+    delete in it; and a brain of the same name on another machine must not be recorded as deleted here."""
+    import brain_scope
+    try:
+        return {_top_key(e.name) for e in os.scandir(brains_dir) if brain_scope._is_link(e.path)}
+    except OSError:
+        return set()
+
+
+def _top_key(rel) -> str:
+    return unicodedata.normalize("NFC", str(rel).replace("\\", "/").split("/", 1)[0]).casefold()
+
+
 def _sync_mirror(src: str, mirror: str, sync_images: bool = False) -> dict:
     """Đồng bộ src -> mirror: chép file mới/đổi (bỏ .git nested + file nhạy cảm/tạm), xoá file
     thừa trong mirror. Mirror KHÔNG có .git nested nào -> git add -A ở mirror chạy sạch.
@@ -737,9 +753,11 @@ def _sync_mirror(src: str, mirror: str, sync_images: bool = False) -> dict:
     # guard the prune step: a copy already in the mirror stays while the file is still on disk.
     text_over_cap: List[str] = []
     text_skipped_bytes = 0
+    linked = _linked_tops(src)
     for dirpath, dirnames, filenames in os.walk(src):
         # Never walk into scratch folders (node_modules alone can be tens of thousands of files).
-        dirnames[:] = [d for d in dirnames if d not in _BACKUP_SKIP_DIRS and d.lower() not in BUILD_DIR_NAMES]
+        dirnames[:] = [d for d in dirnames if d not in _BACKUP_SKIP_DIRS and d.lower() not in BUILD_DIR_NAMES
+                       and not (Path(dirpath) == src and _top_key(d) in linked)]
         for fn in filenames:
             full = Path(dirpath) / fn
             rel = str(full.relative_to(src))
@@ -804,7 +822,7 @@ def _sync_mirror(src: str, mirror: str, sync_images: bool = False) -> dict:
         for fn in filenames:
             full = Path(dirpath) / fn
             rel = str(full.relative_to(mirror)).replace("\\", "/")
-            if rel in keep or rel in over_cap_rels:
+            if rel in keep or rel in over_cap_rels or _top_key(rel) in linked:
                 continue
             if _raw_kept_out(rel) or _derived_skill_copy(rel, src):
                 continue   # out of scope: never pruned, see _raw_kept_out and _derived_skill_copy
@@ -983,7 +1001,8 @@ def _apply_back(mirror: str, brains_dir: str, changed: set, sync_start: float,
     # được thì cứ nhận, trần chỉ là van tiết kiệm ở chiều đẩy.
     todo = [p for p in sorted(changed) if p and not _backup_skip(p, sync_images)]
     # The regenerated skill copy is out of scope here too: this machine rebuilds its own from skills/.
-    todo = [p for p in todo if not _derived_skill_copy(p, brains)]
+    linked = _linked_tops(brains)
+    todo = [p for p in todo if not _derived_skill_copy(p, brains) and _top_key(p) not in linked]
     if not todo:
         return rep
     locks = []
@@ -1047,8 +1066,10 @@ def _rollback_mirror(root: str, pre_head: Optional[str]) -> None:
 def _brains_has_content(brains_dir: str) -> bool:
     """brains có file NÀO đáng backup không. Trống (máy mới/volume mới) → chế độ KHÔI PHỤC:
     không chụp snapshot (tránh ghi nhận 'xoá sạch' rồi đẩy lên đè mất backup)."""
+    linked = _linked_tops(brains_dir)
     for dirpath, dirnames, filenames in os.walk(brains_dir):
-        dirnames[:] = [d for d in dirnames if d not in _BACKUP_SKIP_DIRS]
+        dirnames[:] = [d for d in dirnames if d not in _BACKUP_SKIP_DIRS
+                       and not (Path(dirpath) == Path(brains_dir) and _top_key(d) in linked)]
         for fn in filenames:
             rel = str((Path(dirpath) / fn).relative_to(brains_dir))
             if not _backup_skip(rel):
@@ -1077,7 +1098,7 @@ def _restore_missing_brains(brains_dir: str, mirror_dir: str, protected_names) -
         if name in tomb_names and name not in protected:
             continue   # có tombstone hợp lệ -> để _apply_tombstones xử lý xóa, không khôi phục oan
         bp = Path(brains_dir) / name
-        if bp.exists():
+        if bp.exists() or os.path.lexists(bp):      # a link whose vault is unplugged still holds the name
             continue
         try:
             shutil.copytree(str(child), str(bp))

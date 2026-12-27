@@ -197,10 +197,21 @@ class GroupBrainStore:
                 "enabled": bool(enabled),
                 "brain": str(brain or prev.get("brain") or "").strip(),
                 "name": str(name or prev.get("name") or "").strip(),
+                "read_files": bool(prev.get("read_files")),
             }
             self.config["groups"][key] = entry
             self.save_config()
             return dict(entry)
+
+    def set_read_files(self, key: str, on: bool) -> bool:
+        """Let the AI read the documents sent in this group, or stop it. False when the group was never set up."""
+        with self._lock:
+            entry = self.config.get("groups", {}).get(key)
+            if not isinstance(entry, dict):
+                return False
+            entry["read_files"] = bool(on)
+            self.save_config()
+            return True
 
     def ensure_group_state(self, cfg_entry: dict) -> dict:
         with self._lock:

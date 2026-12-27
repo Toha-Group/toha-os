@@ -142,6 +142,17 @@ Bot bí thì vẫn trả lời theo Agent. Muốn nó nói chưa có thông tin 
 
 Bot đã đặt người trực từ trước 0.64.83 thì **giữ nguyên** (thẻ bot ghi "có chuyển người trực") và chạy như mô tả ở mục [Khi nào người trực bị gọi](#khi-nào-người-trực-bị-gọi).
 
+#### Bot nhắn hỏi bạn, và bạn duyệt trước khi gửi
+
+Hai ô tick trong form bot, mặc định đều tắt:
+
+- **Bot bí thì nhắn hỏi tôi ngay trên kênh đó:** bot nhắn riêng cho bạn kèm số câu. Bạn trả lời ngay tại đó, ví dụ `#12 còn hàng, giao thứ Năm`. TOHA gửi nguyên văn cho khách. `#12 nhớ: ...` thì lần sau bot tự đáp, `#12 bỏ` thì không gửi gì, gõ `#` để xem các câu đang chờ.
+- **Tôi duyệt từng câu trước khi bot gửi:** mọi câu trả lời nằm chờ trong Hộp thư. Bạn nhắn `#12 ok`, `#12 sửa: câu mới` hoặc `#12 bỏ`.
+
+Trước khi dùng, hãy nhắn riêng cho tài khoản này một câu, rồi mở cuộc chat đó trong Hộp thư, bấm **Bộ phán xử** và chọn **Đặt làm chủ bot**. Chưa làm bước này thì TOHA chỉ rung chuông. Chỉ người trong danh sách chủ bot, nhắn ở chat riêng, mới trả lời được. Số câu hết hạn sau 3 ngày.
+
+Ô duyệt trước không chặn được bot tự dùng công cụ gửi tin ở mức quyền cao, nên hãy để mức **Tư vấn** hoặc **Đọc tài liệu**.
+
 ### Bước 4: Thả bot vào một nhóm
 
 1. Mời bot vào nhóm như mời một thành viên.
@@ -589,6 +600,8 @@ Cụ thể, người nhắn với bot chuyên trách sẽ KHÔNG bao giờ thấ
 Thay vào đó, trong lúc bot suy nghĩ thì Telegram hiện chấm **"đang nhập…"** ở đầu cuộc trò chuyện, đúng thứ một người thật để lại khi họ đang gõ. Lượt nào gãy thì bot xin lỗi bằng một câu bình thường và mời nhắn lại; lý do kỹ thuật vẫn được ghi đủ vào nhật ký bot và vẫn báo cho người trực nếu bạn có đặt.
 
 **Nhắn thêm lúc bot đang trả lời thì không bị chặn.** Bot gom mấy câu đó lại, trả lời xong câu trước là trả lời tiếp một thể, giống hệt một người đọc nốt tin rồi mới đáp. Gom tối đa 5 tin cho mỗi cuộc trò chuyện để người lạ không spam làm phình bộ nhớ.
+
+**Câu trả lời lộ thông tin máy chủ thì không được gửi.** Nếu câu bot soạn có đường dẫn thư mục của máy chủ, khóa API, token hay mật khẩu kết nối cơ sở dữ liệu, TOHA giữ lại và báo cho bạn; khách không nhận gì. Rào này chỉ nhận ra các dạng khóa quen thuộc, nên vẫn đừng để mật khẩu trong tài liệu của bot.
 
 Một chỗ vẫn cố ý nói thẳng: khi có người gọi bot trong **nhóm bạn chưa cho phép**, bot nói đúng một câu một lần rằng nó chưa được bật cho nhóm này. Im hẳn ở đó thì bot trông như hỏng và bạn không có cách nào biết để đi bấm **Cho phép**.
 

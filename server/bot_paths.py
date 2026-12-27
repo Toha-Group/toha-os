@@ -14,7 +14,8 @@ Closed to such a turn:
     or drew, which may be made from the customer's own photo);
   - the owner's own media under `attachments/`: customers' profile pictures, browser downloads, Team files;
   - a document kept for other chats (`rieng-theo-nhom/`, `chat_scope`, see `chatbot_grounding.file_scope`);
-  - instruction files (CLAUDE.md and the like).
+  - instruction files (CLAUDE.md and the like);
+  - in an Obsidian vault the owner connected, every folder they did not tick (`connected_vaults`), and all writing.
 
 A bot at Full access is not limited here: the owner gave it the same rights as their own chat (`chatbot_store`).
 
@@ -27,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 import chatbot_grounding
+import connected_vaults
 import media_gc
 import turn_context
 
@@ -113,7 +115,8 @@ def closed(path: Any, brain_root: Any, chat_id: Any = "", scopes: Any = None) ->
         rel = p.relative_to(Path(brain_root).resolve())
     except (OSError, TypeError, ValueError, RuntimeError):
         return True
-    return closed_rel(rel, chat_id) or _other_chats_document(p, rel, chat_id if scopes is None else scopes)
+    return (closed_rel(rel, chat_id) or connected_vaults.closed(p)
+            or _other_chats_document(p, rel, chat_id if scopes is None else scopes))
 
 
 # Folders a walk goes through to reach this chat's own part; what is in them is judged one by one.

@@ -125,6 +125,10 @@ Three things to weigh BEFORE turning it on:
 
 With "Sync images too" OFF, TOHA treats `attachments/` and `inbox/` as a cache: every 6 hours, files over **30 days** old are deleted, and if the total passes the **300 MB** ceiling it deletes oldest first until it is back under. This rule has nothing to do with sync, but it is worth knowing because it is why old images vanish from the machine. To keep something long term, pull its content into an `.md` note, move the file into another folder of the brain, or loosen or disable the clearing rule (the `media` key in `settings.json`). How to disable it: [Troubleshooting and FAQ](17-troubleshooting.md).
 
+### A connected Obsidian vault is not synced
+
+A vault you connected from Obsidian is your own: TOHA does not push it to GitHub and does not write changes from GitHub into it. Keep backing it up the way you do now. See [Second Brain](13-second-brain.md).
+
 ## Restoring the brain on a new machine
 
 No manual git needed: install TOHA, go to **Self-learning → ⇅ Sync brain with GitHub (two-way)**, paste the repo, the token and the right branch, click **⇅ Sync now**, and every brain comes back in full. (The old way, `git clone` straight into the brains folder, still works.)

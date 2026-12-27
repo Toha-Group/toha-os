@@ -269,6 +269,17 @@ def redact(value: object) -> str:
     return _CARD_CANDIDATE_RE.sub(_mask_card, text)
 
 
+_STRONG_SECRET_RE = re.compile(
+    rf"(?<![^\W_])(?:mật\s*khẩu|mat\s*khau|password|passwd|passcode|pwd|{_CODE_WORD}|{_KEY_WORD}|private\s*key|recovery\s*(?:code|phrase))(?![^\W_])",
+    re.IGNORECASE)
+
+
+def speaks_of_secrets(text: object) -> bool:
+    """Does a document speak of passwords, codes or keys anywhere? In a table the word stands in the heading and the
+    values far below it, where `redact` cannot tell them from other cells: such a document is not read at all."""
+    return bool(_STRONG_SECRET_RE.search(unicodedata.normalize("NFC", str(text or ""))))
+
+
 # ---- a secret named in one message and sent in the next ("OTP", then "476128") ----
 FOLLOW_SECONDS = 600.0
 FOLLOW_MESSAGES = 3

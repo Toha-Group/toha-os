@@ -123,6 +123,22 @@ If you already have a store of `.md` notes somewhere on the machine (an Obsidian
 
 TOHA tidies the external-folder list itself: any entry whose path collides with a real brain, or that points at a folder deleted from disk, disappears from the menu on its own. When it cannot verify (the server hiccuped) the entry is kept, so nothing is removed by mistake.
 
+### Connecting an Obsidian vault on this machine
+
+Handier than the 📁 button when your vault is already open in Obsidian on the machine that runs TOHA.
+
+1. Open the brain picker and press **Connect an Obsidian vault**. TOHA lists the vaults Obsidian knows.
+2. Press a vault and tick the **folders the bots that answer customers may read**. With nothing ticked they read nothing.
+3. Press **Connect**.
+
+The vault stays where it is. TOHA installs nothing in it and does not rearrange it. Group chats saved to it go into their own folder, `Bộ não nhóm TOHA`. **Disconnect** only removes the link; the files stay.
+
+Good to know:
+
+- The ticks only hold back bots that answer customers. A bot at **Full access**, and you in your own chats, still read the whole vault.
+- A connected vault is **not** part of TOHA's GitHub backup. Keep backing it up the way you do now.
+- If the vault has its own Git, group chat notes go wherever that Git is pushed.
+
 ### Deleting a brain (to the trash, kept 30 days)
 
 Deleting a brain is **not permanent loss**. TOHA moves the whole folder to a local trash and only clears it after 30 days. At the same time TOHA writes a "tombstone" so the deletion propagates to every machine syncing along, and if you have GitHub backup on, the delete is pushed to the remote right away rather than waiting for the next cycle.
@@ -218,6 +234,16 @@ The loop now runs automatically at the server layer after each chat turn (with a
 The key point of this loop: TOHA clearly separates two things. Facts about you and the business go to `memory/facts/`. Reusable concepts, frameworks and procedures are distilled into Wiki pages (with `[[wikilink]]`). Each in its own place, which is how the knowledge graph thickens rather than getting mixed up with personal notes.
 
 Turning it on and off, choosing the write mode, choosing what to learn, learning now, seeing "what TOHA taught itself", and undoing one learning run: all on the **Self-learning** page. See [Self-learning](22-self-learning.md).
+
+## Group Brain: group chats become notes
+
+The **Group Brain** plugin reads the group chats you switch on, keeps the original messages, and has the AI pull out decisions, tasks, knowledge and customers. Every item links back to its message. TOHA hides passwords, OTP codes, API keys and card numbers before writing, and removes recalled messages.
+
+- **Group profile:** what the group is for, who does what, what is still unclear. A role the AI guessed says so. Bots answering in the group read this profile.
+- **Your instructions:** type them in the group's box, one per line. They always beat what TOHA wrote by itself.
+- **The bot's words never become knowledge:** if the bot quotes a wrong price, that line does not enter the notes. Only what people in the group say counts.
+- **Reading files (off by default):** tick it per personal Zalo group to let the AI read PDF, Word, Excel and CSV files sent there, at most 3 files per AI call and 6,000 characters each. TOHA skips a whole file that speaks of passwords, codes or keys. The text of a file is not kept on its own.
+- **Reminders:** a task with a deadline is mentioned the day before, on the day, and once when it is overdue, after 8 in the morning. The reminder goes to your TOHA bell, **never** into the group. Tick the task in Obsidian and TOHA stops. The AI reads the date from the messages, so the reminder quotes the group's own words for you to compare.
 
 ## INGEST: digesting documents into knowledge
 

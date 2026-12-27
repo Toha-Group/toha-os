@@ -125,6 +125,10 @@ Ba điều cần cân nhắc TRƯỚC khi bật:
 
 Khi KHÔNG bật "Đồng bộ cả ảnh", TOHA coi `attachments/` và `inbox/` là vùng cache: cứ 6 tiếng một lần, file quá **30 ngày** bị xoá, và nếu tổng vượt trần **300 MB** thì xoá từ cũ tới mới cho tới khi xuống dưới trần. Luật này không liên quan tới đồng bộ, nhưng cần biết vì nó là lý do ảnh cũ tự biến mất khỏi máy. Muốn giữ lâu dài thì rút nội dung ra note `.md`, chuyển file sang thư mục khác của brain, hoặc nới/tắt luật dọn (khoá `media` trong `settings.json`). Chi tiết cách tắt ở [Khắc phục sự cố & FAQ](17-khac-phuc-su-co.md).
 
+### Kho Obsidian đã nối thì không đồng bộ
+
+Kho bạn nối từ Obsidian là kho riêng, TOHA không đẩy lên GitHub và cũng không ghi thay đổi từ GitHub vào đó. Hãy sao lưu kho theo cách bạn đang làm. Xem [Second Brain](13-second-brain-bo-nho-wiki.md).
+
 ## Khôi phục brain trên máy mới
 
 Không cần thao tác git tay: cài TOHA, vào **Tự học → ⇅ Đồng bộ brain với GitHub (2 chiều)**, dán repo + token + đúng nhánh, bấm **⇅ Đồng bộ ngay** - toàn bộ brain về lại đủ. (Cách cũ `git clone` thẳng vào thư mục brains vẫn dùng được.)

@@ -122,7 +122,7 @@
                  brainName: o.dataset.brainName || "", movable: !grp && !!o.dataset.brainName,
                  parent: grp ? "" : (o.dataset.parent || ""),
                  custom: !!o.dataset.custom, pending: !!o.dataset.pending, writable: o.dataset.writable || "",
-                 own: o.dataset.own || "", shared: o.dataset.shared === "1",
+                 own: o.dataset.own || "", shared: o.dataset.shared === "1", vault: o.dataset.vault === "1",
                  managed: !grp && !o.dataset.pending && (o.value === "brain" || !!o.dataset.brain) });
     });
     return out;
@@ -222,6 +222,8 @@
   // F1: the main brains whose sub brain group is open (folder -> true), and the main brains that still have sub brains
   // (their Delete is off), worked out on each draw.
   var openGroups = {}, withKids = {};
+  // view "vaults": the Obsidian vaults of this machine. at: the path of the one opened; ticks: the folders ticked in it.
+  var vlt = { list: null, at: "", ticks: {}, busy: false, err: "", group: "" };
 
   function build() {
     if (pop) return;
@@ -276,18 +278,19 @@
 
   function drawHead() {
     pop.querySelector(".bp-title").textContent = reorder ? t("bpick.reorder_title", null, "Reorder brains")
-      : view === "import" ? t("bpick.import_title", null, "Upload a brain") : t("bpick.title", null, "Choose a brain");
+      : view === "import" ? t("bpick.import_title", null, "Upload a brain")
+      : view === "vaults" ? t("bpick.vault_title", null, "Connect an Obsidian vault") : t("bpick.title", null, "Choose a brain");
     headBtn.innerHTML = reorder ? esc(t("bpick.done", null, "Done")) : icon("arrow-up-down") + " " + esc(t("bpick.reorder", null, "Reorder"));
     headBtn.classList.toggle("primary", reorder);
     headBtn.disabled = saving;
-    headBtn.hidden = isMember() || view === "import" || (!reorder && entries().filter(function (x) { return x.movable; }).length < 2);
+    headBtn.hidden = isMember() || view !== "list" || (!reorder && entries().filter(function (x) { return x.movable; }).length < 2);
     var many = entries().length > 6;
-    pop.querySelector(".bp-search-wrap").hidden = reorder || view === "import" || !many;
+    pop.querySelector(".bp-search-wrap").hidden = reorder || view !== "list" || !many;
     searchEl.placeholder = t("bpick.search", null, "Find a brain");
     hintEl.hidden = !reorder && !(note && view === "list");
     hintEl.textContent = reorder ? t("bpick.hint", null, "Drag the handle or use the arrows. The order is saved for every device.") : note;
     hintEl.classList.toggle("bp-note", !reorder);
-    footEl.hidden = isMember() || reorder || view === "import";
+    footEl.hidden = isMember() || reorder || view !== "list";
     // The (i) about sub brains: shown once a sub brain exists or while New brain is open (where it is a choice).
     var all = entries(), anySub = all.some(function (x) { return !!x.parent; });
     // The text opens in the app's (i) popup (info-tip.js); the button and its hidden source are written once per
@@ -311,13 +314,15 @@
     if (!footEl.firstChild) {
       footEl.innerHTML =
         '<button type="button" class="bp-fbtn" data-foot="new">' + icon("plus") + '<span></span></button>' +
+        '<button type="button" class="bp-fbtn" data-foot="vaults">' + icon("link") + '<span></span></button>' +
         '<button type="button" class="bp-fbtn" data-foot="import">' + icon("upload-cloud") + '<span></span></button>' +
         '<button type="button" class="bp-fbtn" data-foot="folder">' + icon("folder-open") + '<span></span></button>';
     }
     var fl = footEl.querySelectorAll(".bp-fbtn span");
     fl[0].textContent = t("bpick.new", null, "New brain");
-    fl[1].textContent = t("bpick.import", null, "Upload a brain (.zip)");
-    fl[2].textContent = t("bpick.folder", null, "Open an outside folder");
+    fl[1].textContent = t("bpick.vault", null, "Connect an Obsidian vault");
+    fl[2].textContent = t("bpick.import", null, "Upload a brain (.zip)");
+    fl[3].textContent = t("bpick.folder", null, "Open an outside folder");
   }
 
   function fold(s) {
@@ -333,6 +338,7 @@
     var tag = accessTag(x);
     // On its own line: next to the counts it would push them out on a phone.
     var openTag = x.shared && !isMember() ? '<span class="bp-sub">' + esc(t("bpick.shared", null, "Open to others")) + "</span>" : "";
+    if (x.vault) openTag += '<span class="bp-sub">' + esc(t("bpick.vault_tag", null, "Obsidian vault")) + "</span>";
     var tagHtml = tag ? '<span class="bp-tag bp-tag-' + tag + '">' + esc(tag === "read" ? t("bpick.read_only", null, "Read only")
       : t("bpick.yours", null, "Yours")) + "</span>" + (sub ? " \u00b7 " : "") : "";
     var label = (o.crumb ? '<span class="bp-crumb">' + esc(o.crumb) + " \u203a </span>" : "") + esc(x.label);
@@ -364,6 +370,8 @@
     if (isMember()) return "";
     if (x.custom) return actBtn("forget", "x", t("bpick.forget", null, "Remove from the list"));
     if (!x.managed) return "";
+    // The owner's own vault, only linked here: nothing to export, rename or delete, just what bots may read.
+    if (x.vault) return actBtn("vault", "folder-open", t("bpick.vault_manage", null, "Folders bots may read, disconnect"));
     var isDefault = x.value === "brain";
     // F1: a sub brain gets no star (the default is always a main brain), and a main brain that still has sub brains
     // cannot be deleted (the server refuses it too).
@@ -454,7 +462,7 @@
   }
   // The main brains a new sub brain can go under (F1): TOHA's own brains that are not sub brains themselves.
   function mainBrains() {
-    return entries().filter(function (x) { return x.managed && x.brainName && !x.parent; });
+    return entries().filter(function (x) { return x.managed && x.brainName && !x.parent && !x.vault; });
   }
   // New brain (F1): the name, then where it goes (a main brain, or a sub brain under the main brain picked below).
   function newFormHtml() {
@@ -499,6 +507,87 @@
       (imp.msg ? '<div class="' + (imp.err ? "bp-form-err" : "bp-form-msg bp-progress") + '">' + esc(imp.msg) + "</div>" : "") +
       btnPair("import-cancel", "import-go", t("bpick.import_go", null, "Upload"), "primary", imp.busy || !f) + "</div>";
   }
+  // ---- Obsidian vaults (2026-12-27) ----
+  function vaultAt(path) { return (vlt.list || []).filter(function (v) { return v.path === path; })[0] || null; }
+  function vaultsHtml() {
+    var back = '<div class="bp-form-btns"><button type="button" class="bp-ibtn" data-act="vault-again"' + (vlt.busy ? " disabled" : "") + ">" +
+      esc(t("bpick.vault_again", null, "Look again")) + '</button><button type="button" class="bp-ibtn" data-act="vault-back">' +
+      esc(t("bpick.vault_back", null, "Back")) + "</button></div>";
+    var err = vlt.err ? '<div class="bp-form-err" role="alert">' + esc(vlt.err) + "</div>" : "";
+    if (!vlt.list) return '<div class="bp-vaults">' + (err || '<p class="bp-form-msg">' + esc(t("bpick.vault_wait", null, "Looking for vaults...")) + "</p>") + back + "</div>";
+    if (!vlt.list.length) {
+      return '<div class="bp-vaults"><p class="bp-form-msg">' + esc(t("bpick.vault_none", null,
+        "Obsidian has no vault on the machine running TOHA. Open the vault in Obsidian once, then look again.")) + "</p>" + err + back + "</div>";
+    }
+    return '<div class="bp-vaults"><p class="bp-form-msg">' + esc(t("bpick.vault_lead", null,
+      "The vault stays where it is and TOHA does not rearrange it. Pick the one to connect.")) + "</p>" +
+      vlt.list.map(vaultHtml).join("") + (vlt.at ? "" : err) + back + "</div>";
+  }
+  function vaultHtml(v) {
+    var on = v.path === vlt.at;
+    var head = '<button type="button" class="bp-vault' + (on ? " on" : "") + '" data-act="vault-open" data-path="' + esc(v.path) + '" aria-expanded="' + on + '">' +
+      icon(v.connected ? "folder-open" : "folder") + '<span class="bp-name"><span class="bp-label">' + esc(v.name) + '</span><span class="bp-sub" title="' + esc(v.path) + '">' +
+      esc(v.path) + "</span></span>" + (v.connected ? '<span class="bp-tag bp-tag-yours">' + esc(v.missing ? t("bpick.vault_missing", null, "Folder not found")
+        : t("bpick.vault_on", null, "Connected")) + "</span>" : "") + "</button>";
+    if (!on) return head;
+    var ticks = v.folders.map(function (f) {
+      var name = f.name === "." ? t("bpick.vault_loose", null, "Notes outside any folder") : f.name;
+      return '<label class="bp-tick"><input type="checkbox" data-in="vault-tick" value="' + esc(f.name) + '"' + (vlt.ticks[f.name] ? " checked" : "") +
+        (vlt.busy ? " disabled" : "") + "><span>" + esc(name) + '</span><span class="bp-sub">' + esc(t("bpick.vault_notes", { n: f.notes }, "{n} notes")) + "</span></label>";
+    }).join("");
+    var say = function (text, cls) { return '<p class="bp-form-msg' + (cls || "") + '">' + esc(text) + "</p>"; };
+    return head + '<div class="bp-vault-form">' + (v.missing ? "" :
+      '<b class="bp-vault-q">' + esc(t("bpick.vault_ticks", null, "Folders the bots that answer customers may read")) + "</b>" +
+      say(t("bpick.vault_ticks_hint", null, "Unticked folders stay closed to them. A bot at Full access still reads the whole vault.")) +
+      '<div class="bp-ticks">' + ticks + "</div>" +
+      root.TohaInfo.pair(say(t("bpick.vault_writes", { dir: vlt.group }, "Connecting adds nothing to the vault. TOHA makes folders only when you chat, save a file or create an assistant in it. Group chat notes stay in \u201c{dir}\u201d.")), t("bpick.vault_writes_btn", null, "What does TOHA write in the vault?")) +
+      (v.git ? say(t("bpick.vault_git", null, "This vault has its own Git. Group chats saved here go wherever that Git is pushed."), " bp-warn") : "")) +
+      (vlt.err ? '<div class="bp-form-err" role="alert">' + esc(vlt.err) + "</div>" : "") +
+      '<div class="bp-form-btns">' + (v.connected ? '<button type="button" class="bp-ibtn" data-act="vault-off"' + (vlt.busy ? " disabled" : "") + ">" +
+        esc(t("bpick.vault_off", null, "Disconnect")) + "</button>" : "") + (v.missing ? "" :
+      '<button type="button" class="bp-ibtn primary" data-act="vault-go"' + (vlt.busy ? " disabled" : "") + ">" +
+        esc(v.connected ? t("bpick.save", null, "Save") : t("bpick.vault_go", null, "Connect")) + "</button>") + "</div></div>";
+  }
+  function openVault(path) {
+    var v = vaultAt(path);
+    vlt.err = ""; vlt.ticks = {}; vlt.at = v && vlt.at !== path ? path : "";
+    if (v) v.folders.forEach(function (f) { if (f.read) vlt.ticks[f.name] = true; });
+  }
+  // brain: open the vault connected under this folder name as soon as the list arrives.
+  function loadVaults(brain) {
+    vlt = { list: null, at: "", ticks: {}, busy: true, err: "", group: "" };
+    var mine = vlt;
+    edit = null; view = "vaults"; drawList();
+    root.TohaBrains.vault("").then(function (r) {
+      if (vlt !== mine) return;
+      vlt.busy = false;
+      if (!r.ok) vlt.err = r.error;
+      else {
+        vlt.list = r.vaults; vlt.group = r.group_folder;
+        r.vaults.forEach(function (v) { if (brain && v.brain === brain) openVault(v.path); });
+      }
+      drawList();
+    });
+  }
+  function onVaultAct(act, el) {
+    if (act === "vault-back") { view = "list"; drawList(); return; }
+    if (act === "vault-again") { loadVaults(); return; }
+    if (vlt.busy) return;
+    if (act === "vault-open") { openVault(el.getAttribute("data-path")); drawList(); return; }
+    var mine = vlt, v = vaultAt(vlt.at);
+    if (!v) return;
+    var call = act === "vault-off" ? "disconnect" : v.connected ? "folders" : "connect";
+    vlt.busy = true; vlt.err = ""; drawList();
+    root.TohaBrains.vault(call, { path: v.path, read: Object.keys(vlt.ticks).filter(function (k) { return vlt.ticks[k]; }) }).then(function (r) {
+      if (vlt !== mine) return;
+      vlt.busy = false;
+      if (!r.ok) { vlt.err = r.error; drawList(); return; }
+      view = "list";
+      say(call === "disconnect" ? t("bpick.vault_offed", { name: v.name }, "{name} is disconnected. Its files are untouched.")
+        : call === "folders" ? t("bpick.vault_saved", { name: v.name }, "Saved what bots may read in {name}.")
+        : t("bpick.vault_done", { name: v.name }, "{name} is connected."));
+    });
+  }
   function sizeText(b) {
     b = Number(b) || 0;
     if (b >= 1024 * 1024 * 1024) return (b / 1024 / 1024 / 1024).toFixed(1) + " GB";
@@ -524,8 +613,11 @@
     var fa = document.activeElement, key = fa && fa.getAttribute && listEl.contains(fa) ? fa.getAttribute("data-in") : null;
     var ss = key ? fa.selectionStart : 0, se = key ? fa.selectionEnd : 0;
     var spot = key ? '[data-in="' + key + '"]' : focusSpot(fa);
+    if (key === "vault-tick") spot += '[value="' + cssEsc(fa.value) + '"]';
     if (view === "import") {
       listEl.innerHTML = importHtml();
+    } else if (view === "vaults") {
+      listEl.innerHTML = vaultsHtml();
     } else {
       drawRows();
     }
@@ -542,6 +634,7 @@
     if (g != null) return '[data-tog="' + cssEsc(g) + '"]';
     var act = el.getAttribute("data-act");
     if (act === "kid-add") return '[data-act="kid-add"][data-parent="' + cssEsc(el.getAttribute("data-parent") || "") + '"]';
+    if (act === "vault-open") return '[data-act="vault-open"][data-path="' + cssEsc(el.getAttribute("data-path") || "") + '"]';
     if (act === "where") return '.bp-where-btn[data-where="' + cssEsc(el.getAttribute("data-where") || "") + '"]';
     var row = el.closest && el.closest(".bp-row[data-value]");
     if (!row) return act ? '[data-act="' + cssEsc(act) + '"]' : null;
@@ -677,7 +770,7 @@
       e.preventDefault(); e.stopPropagation();
       if (reorder) { reorder = false; work = null; drawList(); }
       else if (edit) { edit = null; drawList(); }
-      else if (view === "import" && !imp.busy) { view = "list"; drawList(); }
+      else if (view === "vaults" || (view === "import" && !imp.busy)) { view = "list"; drawList(); }
       else close();
     }
   }
@@ -739,7 +832,7 @@
     }
     var a = e.target.closest && e.target.closest("[data-act]");
     if (a) { e.stopPropagation(); if (!a.disabled) onAct(a.getAttribute("data-act"), a.closest(".bp-row"), a); return; }
-    if (e.target.closest && e.target.closest(".bp-form, .bp-import")) return;
+    if (e.target.closest && e.target.closest(".bp-form, .bp-import, .bp-vaults")) return;
     var row = e.target.closest && e.target.closest(".bp-row");
     if (row) pick(row.dataset.value);
   }
@@ -756,6 +849,8 @@
     var value = row ? row.dataset.value : (edit && edit.value);
     var x = value != null ? entryOf(value) : null;
     if (act === "cancel") { edit = null; drawList(); return; }
+    if (act === "vault" && x) { loadVaults(x.brainName); return; }
+    if (act.indexOf("vault-") === 0) { onVaultAct(act, el); return; }
     if (act === "kid-add") {
       var main = el && el.getAttribute("data-parent");
       if (main) toggleEdit("new", main, "", { where: "sub", parent: main, at: main });
@@ -849,6 +944,7 @@
   function onListInput(e) {
     var k = e.target.getAttribute && e.target.getAttribute("data-in");
     if (!k) return;
+    if (k === "vault-tick") { vlt.ticks[e.target.value] = !!e.target.checked; return; }
     if (k === "import-name") { imp.name = e.target.value; return; }
     if (!edit) return;
     if (k === "parent") { edit.parent = e.target.value; return; }
@@ -874,6 +970,7 @@
     errEl.hidden = true; note = "";
     if (k === "new") { query = ""; searchEl.value = ""; toggleEdit("new", "", "", { where: "main", parent: defaultParent(), at: "" }); listEl.scrollTop = 0; return; }
     if (k === "import") { edit = null; view = "import"; drawList(); return; }
+    if (k === "vaults") { loadVaults(); return; }
     if (k === "folder") {
       // The outside-folder browser lives in app.js behind its old (now hidden) button; open it the same way.
       close();

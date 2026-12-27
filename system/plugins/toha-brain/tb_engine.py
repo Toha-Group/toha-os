@@ -9,10 +9,12 @@ from pathlib import Path
 from typing import Callable, Optional
 
 import localefmt
+import tb_due
+import tb_profile
 from tb_distill import SYSTEM_PROMPT, build_prompt, parse_result, service_problem
 from tb_store import GroupBrainStore
-from tb_text import (hidden_values, hide_alone, hide_follow_up, looks_like_secret, names_secret, points_back,
-                     redact, short_id)
+from tb_text import (hidden_values, hide_alone, hide_follow_up, local_time, looks_like_secret, names_secret,
+                     points_back, redact, short_id, speaks_of_secrets)
 from tb_vault import LABELS, GroupBrainVault, raw_block_id, vault_lang
 
 FETCH_LIMIT = 100
@@ -23,6 +25,7 @@ SERVICE_RETRY_FIRST_SECONDS = 900.0
 # A batch whose answer cannot be read this many times is set aside, so one odd message never blocks the group. It is
 # kept: tried again by itself once, later, and each time the owner presses "Distill now".
 UNREADABLE_MAX = 5
+MAX_FILES = 3          # documents read in one AI call
 SET_ASIDE_RETRY_SECONDS = 6 * 3600.0
 REMEMBERED_IDS = 2000
 # Raise it when the hiding rules learn something: every group's old messages are then read again (`_clean_old_secrets`).
@@ -106,6 +109,7 @@ def _plain_row(row: dict, lang: str) -> Optional[dict]:
         "quote_id": quote_id,
         "edited": bool(meta.get("edited") or meta.get("edited_at")),
         "revoked": revoked,
+        "by_bot": row.get("sender_type") == "ai",
     }
 
 
@@ -131,6 +135,9 @@ class GroupBrainEngine:
         forget_fn: Optional[Callable[[str, str, str, list[str]], None]] = None,
         fetch_edited: Optional[Callable[[str, str, str, float], list[dict]]] = None,
         clock: Optional[Callable[[], float]] = None,
+        owner_says: Optional[Callable[[str, str, str], list[str]]] = None,
+        read_file: Optional[Callable[[str, str, str, str], str]] = None,
+        tell_owner: Optional[Callable[[str], None]] = None,
     ):
         self.store = store
         self.fetch_after = fetch_after
@@ -144,6 +151,9 @@ class GroupBrainEngine:
         self.forget_fn = forget_fn      # empties recalled messages in the inbox
         self.fetch_edited = fetch_edited    # messages edited in the chat after a moment, the oldest edit first
         self.clock = clock or time.time
+        self.read_file = read_file          # the text of a document sent in a group, "" when it cannot or must not be read
+        self.tell_owner = tell_owner        # a notice in the app's bell
+        self.owner_says = owner_says        # what the owner says about a group, in the owner's own words
         self._busy = threading.Lock()
 
     @property
@@ -199,6 +209,7 @@ class GroupBrainEngine:
         for key in ("decisions", "tasks", "knowledge", "customers", "questions"):
             result[key] = [item for item in result.get(key) or [] if not hit.intersection(item["refs"])]
             facts = facts or bool(result[key])
+        tb_profile.strip(result, hit)
         result["summary"] = vault.L["summary_removed"] if facts else ""
 
     def _sweep_old_recalls(self, cfg_entry: dict, g: dict, vault: GroupBrainVault) -> None:
@@ -303,6 +314,9 @@ class GroupBrainEngine:
         for task in g.get("tasks") or []:
             task["text"] = strip(task.get("text") or "")
         g["topics"] = [topic for topic in g.get("topics") or [] if strip(topic) == topic]
+        if long and g.get("profile"):
+            g["profile"] = strip(g["profile"])
+            vault.write_profile(g)
         lines = left = 0
         if fixes:
             lines, left = vault.hide_values(g, fixes)
@@ -439,6 +453,7 @@ class GroupBrainEngine:
         count = len(g["pending_batch"]["messages"])
         vault.touched.clear()
         vault.apply_batch(self.store.state, g, g["pending_batch"])
+        vault.apply_profile(g, g["pending_batch"])
         vault.write_home(self.store.state, self._is_tracked, self.clock())
         g["pending_batch"] = None
         g["last_distilled_at"] = self.clock()
@@ -490,6 +505,53 @@ class GroupBrainEngine:
                                              "This is a private chat, Group Brain only archives group chats. Turn this row off."))
         raise RuntimeError(localefmt.chu("Không thấy nhóm này trong hộp thư", "This group is not in the inbox"))
 
+    def _files_of(self, cfg_entry: dict, chunk: list[dict]) -> dict:
+        """{message id: text} of the documents in `chunk`, for a group whose files the owner lets Group Brain read. They
+        are fetched for this one AI call and kept nowhere: a recalled one is already gone from the inbox."""
+        if not self.read_file or not cfg_entry.get("read_files"):
+            return {}
+        out: dict = {}
+        labels = tuple(lang["kinds"]["file"] for lang in LABELS.values())
+        for msg in chunk:
+            if len(out) >= MAX_FILES or msg.get("by_bot") or not str(msg.get("text") or "").startswith(labels):
+                continue
+            try:
+                text = self.read_file(cfg_entry["channel"], cfg_entry["account_id"], cfg_entry["chat_id"], msg["id"])
+            except Exception as exc:        # the messages are still worth reading without it
+                _log(f"file not read: {type(exc).__name__}")
+                continue
+            if text and not speaks_of_secrets(f"{msg['text']}\n{text}"):
+                out[msg["id"]] = redact(text)
+        return out
+
+    def _tell_due(self) -> None:
+        """One notice a day at most, to the owner, about the open tasks that are nearly due."""
+        if not self.tell_owner or not self.store.config.get("remind", True):
+            return
+        now = local_time(self.clock(), self.get_tz() if self.get_tz else "Asia/Ho_Chi_Minh")
+        if now["time"] < tb_due.FROM_HOUR or self.store.state.get("reminded_on") == now["date"]:
+            return
+        groups = [self.store.ensure_group_state(e) for e in (self.store.config.get("groups") or {}).values() if e.get("enabled")]
+        for g in groups:        # a box the owner ticked in Obsidian counts
+            if g.get("brain_root") and any(tb_due.stage(t, now["date"]) for t in g.get("tasks") or []):
+                self._vault(Path(g["brain_root"])).sync_tasks(g)
+        found = tb_due.collect(groups, now["date"])[:tb_due.MAX_LINES]
+        if not found:
+            return
+        when = {"late": localefmt.chu("Quá hạn", "Overdue"), "today": localefmt.chu("Hôm nay", "Today"),
+                "soon": localefmt.chu("Ngày mai", "Tomorrow")}
+        lines = [f"- {when[s]}: {t['text']}" + (f" ({t['owner']})" if t.get("owner") else "")
+                 + f" · {g['note']}" + (f" · {localefmt.chu('nhóm nói', 'the group said')}: {t['due']}" if t.get("due") else "")
+                 for s, g, t in found]
+        # Written down before it is sent: a crash in between costs one notice, never a notice every round.
+        self.store.state["reminded_on"] = now["date"]
+        for s, _g, t in found:
+            t["told"] = s
+        self.store.save_state()
+        self.tell_owner(localefmt.chu("Việc trong nhóm sắp tới hạn. Tích xong trong Obsidian thì TOHA thôi nhắc.",
+                                      "Group tasks that are nearly due. Tick them in Obsidian and TOHA stops reminding.")
+                        + "\n" + "\n".join(lines))
+
     def _distill(self, cfg_entry: dict, g: dict, vault: GroupBrainVault, brain_root: Path, chunk: list[dict],
                  failed: Optional[dict] = None) -> dict:
         """One AI call for `chunk`: the oldest waiting messages, or those of the set-aside batch `failed`."""
@@ -497,12 +559,15 @@ class GroupBrainEngine:
         open_ids = [t["id"] for t in g.get("tasks", []) if not t.get("done")]
         problem, parsed = None, {}
         try:
-            reply = self.complete_fn(SYSTEM_PROMPT, build_prompt(g, chunk, vault.tz, output_lang=vault.lang))
+            says = self.owner_says(cfg_entry["channel"], cfg_entry["account_id"], cfg_entry["chat_id"]) if self.owner_says else []
+            reply = self.complete_fn(SYSTEM_PROMPT, build_prompt(g, chunk, vault.tz, output_lang=vault.lang, owner_says=says,
+                                                                   files=self._files_of(cfg_entry, chunk)))
             sentence = service_problem(reply)
             if sentence:
                 raise ServiceProblem(sentence)
             try:
-                parsed = parse_result(reply, len(chunk), open_ids)
+                parsed = parse_result(reply, len(chunk), open_ids, tb_profile.codes(g, chunk),
+                                      {n for n, m in enumerate(chunk, 1) if m.get("by_bot")})
             except ValueError as exc:
                 raise UnreadableAnswer(localefmt.chu("AI trả lời sai khuôn", "the AI's answer was not in the agreed form")
                                        + f": {exc}") from exc
@@ -542,6 +607,7 @@ class GroupBrainEngine:
         if g.get("brain_root") != str(brain_root):
             if g.get("brain_root"):     # another brain has none of these tasks: start its own list
                 g["tasks"], g["topics"], g["note_created"] = [], [], False
+                g["profile"], g["profile_created"] = {}, False
             g["brain_root"] = str(brain_root)
 
         # 1. Archive everything new, recalls included. No AI is needed for this part.
@@ -612,6 +678,10 @@ class GroupBrainEngine:
                         self.store.save_state()
                         _log(message)
                     results[key] = {"ok": False, "error": message}
+            try:
+                self._tell_due()
+            except Exception as exc:
+                _log(f"due tasks: {type(exc).__name__}: {exc}")
             return {"ok": True, "results": results}
         finally:
             self._busy.release()

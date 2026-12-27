@@ -6252,6 +6252,21 @@ a.cp-mi.gh-more-conn { text-decoration: none; color: inherit; }
   border: 1px solid var(--border); background: var(--bg2); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
 .bp-fbtn svg { width: 16px; height: 16px; }
 .bp-fbtn:hover, .bp-fbtn:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
+/* Connecting an Obsidian vault: the vaults of this machine, one opened at a time with its folder ticks. */
+.bp-vaults { display: flex; flex-direction: column; gap: 10px; padding: 2px 8px 6px; }
+.bp-vault { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--bg2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.bp-vault svg { flex: none; width: 18px; height: 18px; color: var(--text2); }
+.bp-vault:hover, .bp-vault:focus-visible, .bp-vault.on { border-color: var(--accent); outline: none; }
+.bp-vault .bp-name { flex: 1; min-width: 0; }
+.bp-vault .bp-tag { flex: none; font-size: 12.5px; }
+.bp-vault-form { display: flex; flex-direction: column; gap: 8px; padding: 2px 4px 8px; }
+.bp-vault-q { font-size: 14.5px; }
+.bp-ticks { display: flex; flex-direction: column; max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; }
+.bp-tick { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 10px; font-size: 14.5px; cursor: pointer; }
+.bp-tick + .bp-tick { border-top: 1px solid var(--border); }
+.bp-tick input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.bp-tick span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .bp-import { display: flex; flex-direction: column; gap: 12px; padding: 2px 8px 6px; }
 .bp-drop { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px 12px; border: 2px dashed var(--border);
   border-radius: 12px; background: var(--bg3); color: var(--text2); font-size: 14px; text-align: center; cursor: pointer; }

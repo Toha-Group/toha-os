@@ -31,6 +31,7 @@ import access
 import account_agents
 import account_inbox
 import bot_paths
+import connected_vaults
 import brain_scope
 import brain_wall
 import chatbot_doc_tools
@@ -1542,7 +1543,8 @@ def _ghi_vung_bao_ve(p, vault_root, workspace_root, mode, for_bot=False) -> str:
     rel = _rel_trong_goc(p, vault_root, workspace_root)
     # 2026-12-22: what a customer makes a bot write must not become a fact, a skill or a role that later turns load.
     if for_bot and not _hub_account() and (rel is None or bot_paths.write_closed_rel(rel, bot_paths.turn_chat()[0])
-                                           or bot_paths.closed_now(p, vault_root)):
+                                           or bot_paths.closed_now(p, vault_root)
+                                           or connected_vaults.write_closed(p)):
         return bot_paths.WRITE_REFUSAL
     if rel is not None and not team_gate.protected_rel(rel):
         return ""

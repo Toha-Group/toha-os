@@ -334,6 +334,51 @@ async def owner_reply(conv_id: int, text: str, sender_name: str = "Bạn", via: 
             "conversation": conversations.chi_tiet(c["id"])}
 
 
+async def bot_tells(conv_id: int, text: str) -> dict:
+    """The bot writes `text` into conversation `conv_id` on its own (its numbered questions to the owner, owner_desk.py).
+    The chat's mode and its draft stay as they are."""
+    c = conversations.chi_tiet(int(conv_id or 0))
+    if not c:
+        return {"ok": False, "error": "not_found"}
+    ok, err = await _gui_tin(c, text, tieng_vong=True)
+    if ok:
+        _record_as_bot(c, text, {"tu_toha": True, "via": "owner_desk"})
+    return {"ok": bool(ok), "error": err or ""}
+
+
+def _record_as_bot(c: dict, text: str, metadata: dict) -> None:
+    conversations.ghi_su_kien({
+        "channel": str(c.get("channel") or ""), "account_id": _tk_goc(c), "account_name": c.get("account_name") or "",
+        "bot_id": c.get("bot_id") or "", "external_chat_id": c.get("external_chat_id"), "chat_type": c.get("chat_type"),
+        "chat_title": c.get("title") if c.get("chat_type") == "group" else "",
+        "sender_type": "ai", "sender_name": "Bot", "message_type": "text", "text": text, "metadata": metadata,
+    })
+
+
+async def send_draft(conv_id: int, text: str) -> dict:
+    """Send `text` as the bot's reply in place of the chat's waiting draft, record it as the bot's words and clear the
+    draft. For the inbox's Send button and the owner's OK on the channel (owner_desk.py)."""
+    c = conversations.chi_tiet(int(conv_id or 0))
+    if not c:
+        return {"ok": False, "error": "not_found"}
+    msgs = conversations.tin_nhan(conv_id, limit=30)
+    last = next((m for m in reversed(msgs) if m.get("sender_type") == "customer"), None)
+    ok, err = await _gui_tin(c, text, tieng_vong=True, reply_to=last)
+    if not ok:
+        return {"ok": False, "error": err or localefmt.chu("không gửi được", "could not send")}
+    recorded = False
+    if c.get("bot_id") and _DEPS and _DEPS.manual_done and _DEPS.manual_meta:
+        try:
+            _DEPS.manual_done(c, msgs, text, _DEPS.manual_meta(c, last or {}))
+            recorded = True
+        except Exception:      # noqa: BLE001 - the message went out; a failed record must not report a failed send
+            recorded = False
+    if not recorded:
+        _record_as_bot(c, text, {"tu_toha": True, "draft": True})
+    conversations.clear_draft(conv_id)
+    return {"ok": True, "error": "", "messages": msgs}
+
+
 def _comment_of(c: dict, message_id: int) -> Optional[dict]:
     """The customer's comment `message_id` of comment thread `c`, as {"id", "name", "text"} for a Reply under it, or
     None (not a comment thread, not one of its customer comments, or no id given)."""
@@ -1462,37 +1507,18 @@ def register(app, deps: ConversationsDeps):
         if len(txt) > conversations.MAX_CHU:
             return JSONResponse({"ok": False, "error": localefmt.chu(f"tin dài quá {conversations.MAX_CHU} ký tự",
                                                                    f"message longer than {conversations.MAX_CHU} characters")}, status_code=400)
-        msgs = conversations.tin_nhan(conv_id, limit=30)
-        last = next((m for m in reversed(msgs) if m.get("sender_type") == "customer"), None)
-        ok, loi = await _gui_tin(c, txt, tieng_vong=True, reply_to=last)
-        if not ok:
-            return JSONResponse({"ok": False, "code": "send_failed", "error": loi or localefmt.chu("không gửi được", "could not send")},
-                                status_code=400)
-        recorded = False
-        if c.get("bot_id") and _DEPS.manual_done and _DEPS.manual_meta:
-            try:
-                _DEPS.manual_done(c, msgs, txt, _DEPS.manual_meta(c, last or {}))
-                recorded = True
-            except Exception:      # noqa: BLE001 - the message went out; a failed record must not report a failed send
-                recorded = False
-        if not recorded:
-            conversations.ghi_su_kien({
-                "channel": str(c.get("channel") or ""), "account_id": _tk_goc(c), "account_name": c.get("account_name") or "",
-                "bot_id": c.get("bot_id") or "", "external_chat_id": c.get("external_chat_id"), "chat_type": c.get("chat_type"),
-                "chat_title": c.get("title") if c.get("chat_type") == "group" else "",
-                "sender_type": "ai", "sender_name": "Bot", "message_type": "text", "text": txt,
-                "metadata": {"tu_toha": True, "draft": True},
-            })
+        sent = await send_draft(conv_id, txt)
+        if not sent["ok"]:
+            return JSONResponse({"ok": False, "code": "send_failed", "error": sent["error"]}, status_code=400)
         learned = False
         if str(learn).strip().lower() in ("1", "true", "on") and c.get("bot_id") and _DEPS.learn_owner:
             dr = conversations.draft_of(c) or {}
             try:
-                res = await asyncio.to_thread(_DEPS.learn_owner, c, msgs, txt, str(dr.get("instruction") or ""),
+                res = await asyncio.to_thread(_DEPS.learn_owner, c, sent["messages"], txt, str(dr.get("instruction") or ""),
                                               str(dr.get("text") or ""))
                 learned = bool((res or {}).get("learned"))
             except Exception:      # noqa: BLE001 - the message went out; learning is extra
                 learned = False
-        conversations.clear_draft(conv_id)
         return {"ok": True, "learned": learned, "conversation": _detail_with_state(conv_id)}
 
     def _goc_media(c: dict) -> list:

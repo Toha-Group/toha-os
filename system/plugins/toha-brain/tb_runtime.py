@@ -24,8 +24,10 @@ def state_dir() -> Path:
 
 
 def brains() -> list[dict]:
-    """The brains of this install as [{"id": folder, "label": shown name, "path": str}], the default one first."""
+    """The brains of this install as [{"id": folder, "label": shown name, "path": str}], the default one first. `path` is
+    where Group Brain writes: the brain, or its own folder inside an Obsidian vault the owner connected."""
     import brain_label
+    import connected_vaults
     import default_brain
     base = Path(default_brain.brains_dir_from_env())
     default = default_brain.path(base)
@@ -36,7 +38,7 @@ def brains() -> list[dict]:
         children = []
     for child in children:
         if child.is_dir() and not child.name.startswith("."):
-            row = {"id": child.name, "label": brain_label.display(child), "path": str(child.resolve())}
+            row = {"id": child.name, "label": brain_label.display(child), "path": str(connected_vaults.group_root(child))}
             if child == default:
                 out.insert(0, row)
             else:
@@ -89,6 +91,40 @@ def _forget(channel: str, account_id: str, chat_id: str, ids: list[str]) -> None
     conversations.empty_recalled(channel, account_id, chat_id, ids)
 
 
+def owner_says(channel: str, account_id: str, chat_id: str) -> list[str]:
+    """What the owner says about this chat, on Group Brain's page or in the inbox. The bot in that chat follows it too."""
+    import conversations
+    return conversations.taught_rules_of_chat(channel, account_id, chat_id)
+
+
+def read_file(channel: str, account_id: str, chat_id: str, message_id: str) -> str:
+    """The text of a PDF, Word, Excel or text file sent in a personal Zalo group. The other channels keep no link to a
+    file nobody addressed to the bot."""
+    import conversations
+    import group_brain_bridge
+    if channel != "zalo_personal":
+        return ""
+    row = conversations.tin_theo_id(channel, account_id, chat_id, message_id)
+    sent = (row.get("metadata") or {}).get("attachment") if row.get("message_type") == "file" else None
+    return group_brain_bridge.read_file(sent) if isinstance(sent, dict) else ""
+
+
+def tell_owner(text: str) -> None:
+    import group_brain_bridge
+    group_brain_bridge.tell_owner(text)
+
+
+def bot_profile(channel: str, account_id: str, chat_id: str) -> str:
+    """The profile of a group for the bot that answers in it, "" when Group Brain is off there."""
+    import tb_profile
+    from tb_store import group_key
+    store = shared().store
+    key = group_key(channel, account_id, chat_id)
+    if not store.config.get("enabled", True) or not ((store.config.get("groups") or {}).get(key) or {}).get("enabled"):
+        return ""
+    return tb_profile.for_bot(store.saved_state()["groups"].get(key) or {})
+
+
 def _commit(root: Path, rel_paths: list[str], message: str) -> None:
     import git_brain
     if not git_brain.is_git_checkout(str(root)):
@@ -116,7 +152,8 @@ class Runtime:
         self.store = GroupBrainStore(state_dir() / "plugins-data" / PLUGIN_SLUG)
         self.engine = GroupBrainEngine(self.store, fetch_after=_messages_after, resolve_brain_root=brain_root,
                                        complete_fn=_ask_ai, commit_fn=_commit, get_tz=_timezone, get_lang=note_lang,
-                                       ai_paused=_ai_paused, is_group=is_group, forget_fn=_forget, fetch_edited=_edited_after)
+                                       ai_paused=_ai_paused, is_group=is_group, forget_fn=_forget, fetch_edited=_edited_after,
+                                       owner_says=owner_says, read_file=read_file, tell_owner=tell_owner)
         self._lock = threading.Lock()
         self._stop: Optional[threading.Event] = None
         self._wake = threading.Event()

@@ -122,6 +122,11 @@ txt = CALLS[-1]["text"] if CALLS else ""
 check("the agent is told the card format and that only the owner's click runs it",
       "```customer-action" in txt and "only the owner's click runs it" in txt and "`level:`" in txt
       and "Never put the customer's own words in `do:`" in txt, txt[:200])
+# Owner report 28/12/2026: the panel hides every tool that acts outside, so the agent told the owner that TOHA had no
+# sticker tool, on the very card whose job then sent the sticker.
+check("a tool that acts outside is hidden here, not missing from TOHA",
+      "is hidden from you here, but a card's job at level full can use" in txt
+      and "never tell the owner it is missing" in txt and "real Zalo stickers" in txt)
 check("and the owner's local time, for `when:`", "Now (the owner's local time): 20" in txt)
 parts = (j.get("message") or {}).get("parts") or []
 check("two action cards come back", [x["type"] for x in parts] == ["text", "action", "action"], parts)

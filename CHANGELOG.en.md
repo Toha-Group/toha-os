@@ -4,6 +4,17 @@
 
 Newest release first. You can also read it inside the app under **Settings → Updates**.
 
+## [1.0.4] - 2026-12-28
+### Added
+- **Real Zalo stickers.** On personal Zalo, the bot sends a sticker when a customer asks, or when the mood is cheerful, such as a hello, a thank-you or congratulations. At most one sticker per chat every 3 minutes. To get none, write "never send stickers" in the Agent's instructions. You can also ask TOHA, for example "send a congratulations sticker to the Sales group".
+- **A bell when a customer waits too long (off by default).** On the statistics page of the Inbox, pick how long, from 5 minutes to 2 hours. When nobody has answered by then, the TOHA bell names the customer. TOHA sends nothing to the customer.
+- **Listening to voice messages in a group (off by default).** Tick it per personal Zalo group and TOHA writes voice messages down as text. They go to the listening service you use, which may charge you; the offline listener works on this machine.
+- **Times when group messages may be missing.** When the machine was off or offline, the top of the Group Brain page shows from when to when, and which groups may miss messages.
+- **Obsidian vaults on this machine are found for you.** Open the brain picker to see the ones not connected yet under "Found on this machine".
+### Fixed
+- **The brain graph is easier to read** when you move the mouse over a point.
+- **The panel where you talk with the Agent no longer says a tool is missing** for sending stickers or messages. The Agent gives you a job card to run.
+
 ## [1.0.3] - 2026-12-27
 ### Added
 - **Connect an Obsidian vault you already have.** Open the brain picker, press the button to connect an existing Obsidian vault, then tick each folder the customer bot may read. It does not read a folder you did not tick.

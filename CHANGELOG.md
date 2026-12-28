@@ -4,6 +4,17 @@
 
 Bản mới nhất ở trên cùng. Xem ngay trong app tại **Cài đặt → Cập nhật**.
 
+## [1.0.4] - 2026-12-28
+### Thêm mới
+- **Gửi sticker Zalo thật.** Trên Zalo cá nhân, bot thả sticker khi khách nhờ, hoặc khi không khí đang vui như chào hỏi, cảm ơn, chúc mừng. Mỗi cuộc chat tối đa một sticker trong 3 phút. Không muốn thì ghi "không gửi sticker" vào hướng dẫn của Agent. Bạn cũng nhờ TOHA gửi được, ví dụ "gửi sticker chúc mừng cho nhóm Kinh doanh".
+- **Rung chuông khi khách chờ quá lâu (mặc định tắt).** Ở trang Thống kê của Hội thoại, chọn số phút chờ, từ 5 phút đến 2 giờ. Quá giờ đó chưa ai trả lời thì chuông TOHA báo tên khách. TOHA không nhắn gì cho khách.
+- **Nghe tin thoại trong nhóm (mặc định tắt).** Tick ở từng nhóm Zalo cá nhân để TOHA ghi tin thoại thành chữ. Tin thoại được gửi cho bộ nghe bạn đang dùng và có thể tính phí; bộ nghe offline thì nghe ngay trên máy.
+- **Báo khoảng thời gian có thể thiếu tin nhóm.** Khi máy tắt hoặc mất mạng, đầu trang Bộ não nhóm cho biết từ mấy giờ đến mấy giờ và nhóm nào có thể thiếu tin.
+- **Tự tìm kho Obsidian trên máy.** Mở khung chọn brain là thấy các kho chưa nối ở mục "Tìm thấy trên máy".
+### Sửa lỗi
+- **Đồ thị bộ não dễ nhìn hơn** khi di chuột vào từng điểm.
+- **Khung "Bàn với Agent" không còn báo nhầm là thiếu công cụ** gửi sticker hay gửi tin. Agent đưa thẻ việc để bạn bấm chạy.
+
 ## [1.0.3] - 2026-12-27
 ### Thêm mới
 - **Nối kho Obsidian có sẵn trên máy.** Mở khung chọn brain, bấm "Nối kho Obsidian có sẵn", rồi tick từng thư mục mà bot trả lời khách được đọc. Thư mục chưa tick thì bot khách không đọc.

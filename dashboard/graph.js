@@ -33,18 +33,16 @@ const CAT_COLORS_LIGHT = ["#4a52c9", "#0f8f63", "#b46a10", "#c93b62", "#1668c4",
 // vẽ lại; không rebuild đồ thị nên vị trí node và trạng thái hover giữ nguyên.
 let CAT_COLORS = CAT_COLORS_DARK;
 let INK = {
-  hoverCore: "#ffffff",                      // lõi node đang trỏ - "nóng nhất"
   fallback: "#b98cff",
   glowCore: "rgba(255,255,255,0.95)",        // lõi trắng nóng của quầng sáng
   glowStops: [[0.28, 0.9], [0.6, 0.32]],
   linkIdle: "rgba(150,140,220,0.07)",
   linkOn: "rgba(175,155,255,0.4)",
   linkOff: "rgba(140,140,200,0.02)",
-  labelHalo: "rgba(4,6,12,0.85)",
+  labelBack: "rgba(16,18,32,0.94)",
   labelText: "rgba(233,235,246,0.96)",
 };
 const INK_LIGHT = {
-  hoverCore: "#2a2138",
   fallback: "#7340c9",
   // Trên giấy KHÔNG có "lõi trắng nóng": quầng sáng đổi thành vệt mực loang,
   // đậm ở tâm rồi thấm nhạt ra - cùng hue với node.
@@ -53,10 +51,11 @@ const INK_LIGHT = {
   linkIdle: "rgba(120,100,170,0.16)",
   linkOn: "rgba(96,60,180,0.55)",
   linkOff: "rgba(140,140,200,0.05)",
-  labelHalo: "rgba(251,249,247,0.92)",
+  labelBack: "rgba(255,255,255,0.97)",
   labelText: "rgba(32,28,44,0.97)",
 };
 const INK_DARK = INK;
+const LABEL_MAX = 48;      // characters of a note name shown over its dot
 
 function _catOf(node) {
   const segs = (node.path || "").split("/");
@@ -346,6 +345,7 @@ class TohaGraph {
         })
         .nodeCanvasObjectMode(() => "replace")
         .nodeCanvasObject((n, ctx, scale) => self._drawNode(n, ctx, scale))
+        .onRenderFramePost((ctx, scale) => self._drawHoverLabel(ctx, scale))   // sau cùng: không chấm nào đè lên tên
         .onNodeHover(n => {
           self._hoverId = n ? n.id : null;
           self._nhipVe();          // rê vào một chấm là bật lại vẽ liên tục, rời ra thì thôi
@@ -449,7 +449,8 @@ class TohaGraph {
     const isHover = n.id === this._hoverId;
     const isNbr = hovering && this._nbrs.has(n.id);
     const catDim = this._catFilter && n.__cat !== this._catFilter && !isHover && !isNbr;
-    const dim = (hovering && !isHover && !isNbr) || catDim;
+    // A note linked to nothing has no neighbours to light up: fading every other dot would only wash the brain out.
+    const dim = (hovering && this._nbrs.size > 0 && !isHover && !isNbr) || catDim;
     const breathe = 1 + 0.05 * Math.sin(t / 650 + (n.__ph || 0));       // thở nhẹ, lệch pha
     // Nhịp thở theo giọng. Biên độ GIỮ NHỎ và nhịp CHẬM: mức âm đã được làm trơn ở setLevel,
     // nhưng biên độ cũ (0,46 lúc nghĩ, chu kỳ 1,4 giây) vẫn làm cả quả cầu phình co như bơm
@@ -471,26 +472,65 @@ class TohaGraph {
     // Lõi đặc
     ctx.globalAlpha = Math.min(1, alpha + 0.15);
     ctx.beginPath(); ctx.arc(n.x, n.y, r * 0.5, 0, Math.PI * 2);
-    ctx.fillStyle = isHover ? INK.hoverCore : (n.__c || INK.fallback);
+    ctx.fillStyle = n.__c || INK.fallback;      // the dot keeps its category colour; the ring says it is the one pointed at
     ctx.fill();
-    ctx.globalAlpha = 1;
-
-    // Nhãn: CHỈ note đang trỏ (như Obsidian). KHÔNG hiện-hết-khi-zoom (vừa loạn, vừa làm zoom khựng
-    // do phải vẽ hàng trăm chữ mỗi frame).
-    const showLabel = isHover;
-    if (showLabel && n.label) {
-      const la = (dim ? 0.16 : (isHover ? 1 : 0.85)) * ent;
-      const fs = Math.max(9, 11 / scale);
-      ctx.font = `${fs}px -apple-system, Segoe UI, sans-serif`;
-      ctx.textAlign = "center"; ctx.textBaseline = "top";
-      const ly = n.y + r + 2;
-      ctx.globalAlpha = la;
-      ctx.lineWidth = 3 / scale; ctx.strokeStyle = INK.labelHalo;
-      ctx.strokeText(n.label, n.x, ly);
-      ctx.fillStyle = INK.labelText;
-      ctx.fillText(n.label, n.x, ly);
-      ctx.globalAlpha = 1;
+    if (isHover) {
+      ctx.lineWidth = 2 / scale; ctx.strokeStyle = ctx.fillStyle;
+      ctx.beginPath(); ctx.arc(n.x, n.y, r * 0.5 + 4 / scale, 0, Math.PI * 2);
+      ctx.stroke();
+      this._pointed = { n, below: r * 0.5 + 4 / scale };
     }
+    ctx.globalAlpha = 1;
+  }
+
+  // Nhãn: CHỈ note đang trỏ (như Obsidian). KHÔNG hiện-hết-khi-zoom (vừa loạn, vừa làm zoom khựng
+  // do phải vẽ hàng trăm chữ mỗi frame).
+  //
+  // Every size here is in SCREEN pixels (divided by `scale`). The text used to be at least 9 units of the graph, so a
+  // small brain, which opens zoomed in up to 3 times, showed its names at 27px in the system font.
+  _drawHoverLabel(ctx, scale) {
+    const at = this._pointed;
+    this._pointed = null;                      // set again by _drawNode on every frame the dot is still pointed at
+    if (!at || !at.n.label) return;
+    const px = 1 / scale, h = 28 * px, gap = 8 * px, edge = 6 * px;
+    const name = Array.from(String(at.n.label));
+    const text = name.length > LABEL_MAX ? name.slice(0, LABEL_MAX - 1).join("").trimEnd() + "\u2026" : name.join("");
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.font = `600 ${13 * px}px ${this._labelFont()}`;
+    const w = ctx.measureText(text).width + 20 * px;
+    let x = at.n.x - w / 2, y = at.n.y + at.below + gap;
+    const view = this._view();
+    if (view) {                                // near an edge: slide along it, and go above the dot at the bottom
+      x = Math.max(view.left + edge, Math.min(x, view.right - edge - w));
+      if (y + h > view.bottom - edge) y = at.n.y - at.below - gap - h;
+    }
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, 8 * px); else ctx.rect(x, y, w, h);
+    ctx.fillStyle = INK.labelBack; ctx.fill();
+    ctx.lineWidth = px; ctx.strokeStyle = at.n.__c || INK.fallback; ctx.stroke();
+    ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.fillStyle = INK.labelText;
+    ctx.fillText(text, x + 10 * px, y + h / 2);
+    ctx.restore();
+  }
+
+  // The part of the graph on screen, in graph units; null when the library cannot say.
+  _view() {
+    try {
+      const a = this.graph.screen2GraphCoords(0, 0);
+      const b = this.graph.screen2GraphCoords(this.container.clientWidth, this.container.clientHeight);
+      return b.x > a.x && b.y > a.y ? { left: a.x, right: b.x, bottom: b.y } : null;
+    } catch (e) { return null; }
+  }
+
+  // The app's own font: a canvas does not inherit it from the page.
+  _labelFont() {
+    if (!this._font) {
+      try { this._font = getComputedStyle(this.container).fontFamily; } catch (e) {}
+      this._font = this._font || "sans-serif";
+    }
+    return this._font;
   }
 
   // Đổi tông: gán lại màu node theo bảng mới rồi ép vẽ lại một frame.

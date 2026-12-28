@@ -97,6 +97,28 @@
         esc(t("ib.st_needs")) + '</span><span class="st-v">' + esc(fmtNum(d.needs_you)) + '</span></div>';
   }
 
+  // The bell for a customer left waiting (2026-12-27): off, or after how many minutes. For every account, whatever the
+  // account and period picked above.
+  var BELL_INFO = ["ib.st_bell_i1", "ib.st_bell_i2", "ib.st_bell_i3", "ib.st_bell_i4", "ib.st_bell_i5"];
+  function waitBellHtml(cur, choices) {
+    if (!choices || !choices.length) return "";
+    return '<div class="st-waitbell"><label><span>' + esc(t("ib.st_bell")) + '</span> <select data-wait-bell="1">' + choices.map(function (m) {
+      return '<option value="' + m + '"' + (m === cur ? " selected" : "") + '>' + esc(!m ? t("ib.st_bell_off") : m < 60 ? t("ib.st_min", { n: m }) : t("ib.st_hour", { n: m / 60 })) + '</option>';
+    }).join("") + '</select></label>' + (window.TohaInfo ? window.TohaInfo.btn(t("info.more")) + window.TohaInfo.body(BELL_INFO.map(function (k) { return "<p>" + esc(t(k)) + "</p>"; }).join("")) : "") + '</div>';
+  }
+
+  async function saveWaitBell(sel) {
+    var before = _data ? _data.wait_bell : 0, n = +sel.value;
+    sel.disabled = true;
+    try {
+      var r = await C.api("/conversations/wait-bell", { method: "POST", body: C.fd({ minutes: n }) });
+      if (r && r.ok === false) throw new Error(r.error || "");
+      if (_data) _data.wait_bell = n;
+      C.toast(t(n ? "ib.st_bell_on" : "ib.st_bell_is_off"));
+    } catch (e) { sel.value = String(before); C.toast(e.message); }
+    sel.disabled = false;
+  }
+
   // Customer messages per hour of the day: 24 columns, the owner's rest hours (21:00 to 07:00) in the A.I.'s colour, the
   // busiest hour named above the chart.
   function hoursHtml(hours) {
@@ -168,6 +190,7 @@
       load();
     };
     body.addEventListener("click", function (e) { var g = e.target.closest && e.target.closest("[data-go]"); if (g) C.goWho(g.dataset.go); });
+    body.addEventListener("change", function (e) { if (e.target && e.target.dataset && e.target.dataset.waitBell) saveWaitBell(e.target); });
     body.addEventListener("keydown", function (e) {
       var g = e.target.closest && e.target.closest("[data-go]");
       if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); C.goWho(g.dataset.go); }
@@ -209,11 +232,11 @@
     var bots = Object.keys(n.by_bot || {}).map(function (k) {
       return { label: (d.bot_names || {})[k] || k, value: n.by_bot[k], title: t("ib.st_bot_t", { n: n.by_bot[k], b: (b.by_bot || {})[k] || 0 }) };
     }).sort(function (x, y) { return y.value - x.value; });
-    box.innerHTML = heroHtml(d, C.ic) + '<div class="st-tiles">' + tilesHtml(d, C.ic) + '</div>' + hoursHtml(n.hours) +
+    box.innerHTML = heroHtml(d, C.ic) + '<div class="st-tiles">' + tilesHtml(d, C.ic) + '</div>' + waitBellHtml(d.wait_bell, d.wait_bell_choices) + hoursHtml(n.hours) +
       '<div class="st-panels">' + accountsHtml(accs) + barsHtml(t("ib.st_by_bot"), bots, t("ib.st_empty")) + '</div>' +
       '<p class="ib-hint">' + esc(t("ib.st_note")) + ' ' + esc(t("ib.st_est")) + '</p>';
   }
 
-  window.TohaInboxStats = { render: render, heroHtml: heroHtml, tilesHtml: tilesHtml, hoursHtml: hoursHtml, barsHtml: barsHtml, fmtWait: fmtWait,
+  window.TohaInboxStats = { render: render, heroHtml: heroHtml, tilesHtml: tilesHtml, waitBellHtml: waitBellHtml, hoursHtml: hoursHtml, barsHtml: barsHtml, fmtWait: fmtWait,
     delta: delta, savedText: savedText, accountsHtml: accountsHtml, accountPickerHtml: accountPickerHtml, shareOf: shareOf, vsText: vsText };
 })();

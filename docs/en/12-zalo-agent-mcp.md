@@ -89,6 +89,7 @@ Right after you sign Zalo in to TOHA, the Inbox only holds messages from the mom
 | `zalo_mark_read` | Mark as handled up to a cursor | Write |
 | `zalo_send_message` | Send a message to a person or group | Dangerous |
 | `zalo_send_file` | Send files (Excel, PDF, Word...) with a message, only files in the session outbox (see "Sending images and files") | Dangerous |
+| `zalo_send_sticker` | Send one Zalo sticker picked by mood or by a few words (see "Sending stickers") | Dangerous |
 
 The list follows the `toha-zalo` 1.5.0 source. History only covers what arrived since the MCP
 connected, plus what Zalo replays on connect (roughly the last two weeks); nothing older is
@@ -225,6 +226,15 @@ The command-line `toha-zalo msg send-file` fails at once when no live connection
 `--listen` makes it open one for that send, but only use it on a machine NOT running the Zalo
 MCP, since the new connection evicts it.
 
+## Sending stickers
+
+TOHA sends **real Zalo stickers** (not pictures) with the `zalo_send_sticker` tool, in two ways:
+
+- **You ask TOHA**, for example "send a congratulations sticker to the Sales group". The account needs Full power, as for a message.
+- **A bot sends one itself** while answering on personal Zalo, see [The bot sends stickers](25-chatbots.md#the-bot-sends-zalo-stickers).
+
+TOHA picks the picture by mood (hello, thanks, happy, congratulations, encouragement...) or by a few words you give, from Zalo's own sticker suggestions. You cannot choose one exact picture. Once sent, the contact sees it at once, like a message.
+
 ## Tagging people, notes, reminders and polls
 
 `zalo_send_message` only sends text, so it cannot tag anyone, and the Zalo MCP has no notes, reminders or polls either. TOHA
@@ -280,7 +290,7 @@ A new connection defaults to **Full power** so that `zalo_send_message` can be u
 
 - **Read only**: only the five read tools.
 - **Draft writes**: adds `zalo_mark_read`, still blocks sending.
-- **Full power**: allows sending (`zalo_send_message`, `zalo_send_image`) and the tools that tag people or create notes, reminders and polls.
+- **Full power**: allows sending (`zalo_send_message`, `zalo_send_image`, `zalo_send_sticker`) and the tools that tag people or create notes, reminders and polls.
 
 You change the level in the menu of the account chip on the **Apps** page. Background
 work running at a restricted level is still blocked from sending by the MCP Hub, even when the

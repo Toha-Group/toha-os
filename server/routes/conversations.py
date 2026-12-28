@@ -29,6 +29,7 @@ import channel_accounts
 import channels
 import chatbot_store
 import conversations
+import customer_wait
 import inbox_state
 import localefmt
 import routes.channels as channels_routes
@@ -869,7 +870,35 @@ def register(app, deps: ConversationsDeps):
                   if ctx.of(r)["who"] == "you")
         names = {bid: _ten_bot(bid) for bid in set(cur["by_bot"]) | set(prev["by_bot"])}
         return {"ok": True, "days": n, "since": since, "until": until, "now": cur, "before": prev, "needs_you": you, "bot_names": names,
-                "channels": channels.cho_giao_dien(), "accounts": accounts, "account": account}
+                "channels": channels.cho_giao_dien(), "accounts": accounts, "account": account,
+                "wait_bell": customer_wait.minutes(), "wait_bell_choices": list(customer_wait.MINUTES)}
+
+    def _waiting_rows(since: float) -> list:
+        """Who waits for the owner, for the bell of `customer_wait`: the customers under "Needs you", and those who wrote
+        again in a private chat the owner took over (nobody else answers there)."""
+        hesitant = _hesitant()
+        ctx = _StateCtx(hesitant)
+        ids = [r["id"] for r in conversations.state_rows(hesitant=hesitant, hidden="exclude", since=since, last_by="customer")
+               if int(r.get("unread_count") or 0) > 0 and (
+                   (r.get("mode") == "human" and r.get("chat_type") != "group")
+                   or (conversations.khach_dang_cho(r, hesitant) and ctx.of(r)["who"] == "you"))]
+        waits = conversations.waiting_since(ids)
+        names, keys = {}, list(waits)
+        for i in range(0, len(keys), conversations.MAX_DANH_SACH):
+            part = keys[i:i + conversations.MAX_DANH_SACH]
+            names.update((r["id"], r.get("title")) for r in conversations.danh_sach(ids=part, limit=len(part)))
+        return [dict(w, id=cid, title=names.get(cid)) for cid, w in waits.items()]
+
+    customer_wait.wire(rows=_waiting_rows)
+
+    @router.post("/conversations/wait-bell")
+    async def conversations_wait_bell(minutes: int = Form(...)):
+        """Ring the owner's bell when a customer has waited this many minutes, on every account (0 = off)."""
+        if not await run_in_threadpool(customer_wait.set_minutes, minutes):
+            return JSONResponse({"ok": False, "error": localefmt.chu("Số phút này không có trong danh sách",
+                                                                     "This number of minutes is not one of the choices")},
+                                status_code=400)
+        return {"ok": True, "minutes": minutes}
 
     @router.get("/conversations/stats")
     async def conversations_stats(bot_id: str = "", channel: str = "", account_id: str = ""):

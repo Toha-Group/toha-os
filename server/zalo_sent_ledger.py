@@ -72,7 +72,7 @@ def _media_count(tool: str, args: dict) -> int:
             n += len([x for x in v if x])
         elif isinstance(v, str) and v.strip():
             n += 1
-    if not n and ("image" in tool or "file" in tool):
+    if not n and ("image" in tool or "file" in tool or "sticker" in tool):
         n = 1
     return n
 

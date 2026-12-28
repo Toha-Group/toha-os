@@ -19,6 +19,7 @@ Mandatory rules:
 - Proposals, questions, or one-sided opinions are NOT decisions. Record a decision only when the group actually agrees or finalizes it.
 - Messages with "from_bot" were written by the owner's own bot. Read them only to follow the conversation. What the bot said is never a fact, a decision or a task, and never a "source".
 - Ignore greetings, jokes, stickers, and noise. Return empty arrays when nothing is worth saving.
+- Messages with "voice" were spoken and written down by a machine. Use them like the others, but names and numbers may be misheard: when one makes no sense next to the other messages, add it to "questions" instead of guessing.
 - Never copy passwords, OTP codes, API keys, or card numbers.
 - Write all text fields concisely and clearly in the requested output language so each note makes sense on its own.
 
@@ -47,8 +48,10 @@ def build_prompt(group: dict, messages: list[dict], tz_name: str, output_lang: s
             "at": f"{stamp['date']} {stamp['time']}",
             "sender": msg.get("sender") or "Unknown",
             "who": code_of.get(str(msg.get("sender_id") or ""), ""),
-            "text": redact(msg.get("text") or "")[:4000],
+            "text": redact(msg.get("text") or "")[:12000 if msg.get("voice") == "heard" else 4000],
         }
+        if msg.get("voice") == "heard":
+            entry["voice"] = True
         if msg.get("by_bot"):
             entry["from_bot"] = True
         if msg.get("quote"):

@@ -198,6 +198,9 @@ class GroupBrainStore:
                 "brain": str(brain or prev.get("brain") or "").strip(),
                 "name": str(name or prev.get("name") or "").strip(),
                 "read_files": bool(prev.get("read_files")),
+                "hear_from": float(prev.get("hear_from") or 0),
+                # When it was turned on: what the group said before that is not missing.
+                "on_from": float(prev.get("on_from") or 0) if prev.get("enabled") else time.time(),
             }
             self.config["groups"][key] = entry
             self.save_config()
@@ -212,6 +215,24 @@ class GroupBrainStore:
             entry["read_files"] = bool(on)
             self.save_config()
             return True
+
+    def set_hear_voice(self, key: str, on: bool) -> bool:
+        """Have the voice messages sent in this group from now on written down, or stop it. Older ones are left alone:
+        each one costs a call to the listening service."""
+        with self._lock:
+            entry = self.config.get("groups", {}).get(key)
+            if not isinstance(entry, dict):
+                return False
+            entry["hear_from"] = (float(entry.get("hear_from") or 0) or time.time()) if on else 0.0
+            self.save_config()
+            return True
+
+    def mark_gaps(self, account_id: str, what: str, at: float) -> None:
+        """`what`: "told" (the bell has every outage up to `at`) or "seen" (the owner ticked them off)."""
+        with self._lock:
+            row = self.config.setdefault("gaps", {}).setdefault(account_id, {})
+            row[what] = max(float(row.get(what) or 0), at)
+            self.save_config()
 
     def ensure_group_state(self, cfg_entry: dict) -> dict:
         with self._lock:

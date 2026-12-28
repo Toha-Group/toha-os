@@ -37,7 +37,7 @@ function fakeLib() {
   const chain = (name) => function (v) { g.calls.push([name, v]); if (name === "onEngineStop" || name === "onEngineTick") g.handlers[name] = v; return api; };
   const api = {};
   ["backgroundColor", "autoPauseRedraw", "nodeId", "nodeRelSize", "nodeVal", "warmupTicks", "cooldownTime", "linkColor",
-    "linkWidth", "nodeCanvasObjectMode", "nodeCanvasObject", "onNodeHover", "onNodeClick", "onNodeDrag", "onNodeDragEnd",
+    "linkWidth", "nodeCanvasObjectMode", "nodeCanvasObject", "onRenderFramePost", "onNodeHover", "onNodeClick", "onNodeDrag", "onNodeDragEnd",
     "onBackgroundClick", "maxZoom", "onEngineStop", "onEngineTick", "width", "height", "zoomToFit"].forEach((n) => { api[n] = chain(n); });
   api.minZoom = function (v) { g.calls.push(["minZoom", v]); return api; };
   g.running = true;   // the library's own frame loop

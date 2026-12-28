@@ -96,26 +96,26 @@ def _why(res: dict) -> str:
     return "không nghe được tin thoại" + (f" ({ly_do})" if ly_do else "")
 
 
-async def _hear(url: str) -> dict:
-    """{"text"} or {"error"} for one link. Never raises."""
+async def hear(url: str) -> dict:
+    """{"text"}, or {"error", "why"} (`stt.listen_any`'s `ly_do`) for one link. Never raises."""
     import zalo_attachments
     if HEAR is None:
-        return {"error": _why({"ly_do": "thieu_key"})}
+        return {"error": _why({"ly_do": "thieu_key"}), "why": "thieu_key"}
     name = url.split("?", 1)[0].rsplit("/", 1)[-1] or "voice.aac"
     try:
         with tempfile.TemporaryDirectory(prefix="toha-zvoice-") as d:
             saved, why = await zalo_attachments.fetch_file({"url": url, "name": name}, Path(d), MAX_BYTES)
             if not saved:
-                return {"error": f"không tải được tin thoại: {why}"}
+                return {"error": f"không tải được tin thoại: {why}", "why": "loi"}
             # Read off the event loop: a voice note can be a few MB and the loop serves every chat.
             audio = await asyncio.to_thread(Path(saved).read_bytes)
             res = await HEAR(audio, Path(saved).name)
     except Exception as e:      # noqa: BLE001 - a broken ear must never cost the history
-        return {"error": f"không nghe được tin thoại ({type(e).__name__})"}
+        return {"error": f"không nghe được tin thoại ({type(e).__name__})", "why": "loi"}
     text = str((res or {}).get("text") or "").strip()
     if (res or {}).get("ok") and text:
         return {"text": text}
-    return {"error": _why(res)}
+    return {"error": _why(res), "why": str((res or {}).get("ly_do") or "loi")}
 
 
 async def enrich(result):
@@ -149,7 +149,7 @@ async def enrich(result):
         heard_new += 1
         left = max(5.0, BUDGET_S - (time.monotonic() - start))
         try:
-            got = await asyncio.wait_for(_hear(url), left)
+            got = await asyncio.wait_for(hear(url), left)
         except asyncio.TimeoutError:
             got = {"error": "nghe tin thoại quá lâu nên bỏ dở, gọi lại để thử tiếp"}
         if got.get("text"):

@@ -90,6 +90,7 @@ Mới đăng nhập Zalo vào TOHA thì Hộp thư chỉ có tin từ lúc bật
 | `zalo_mark_read` | Đánh dấu đã xử lý đến một cursor | Ghi |
 | `zalo_send_message` | Gửi tin cho cá nhân hoặc nhóm | Nguy hiểm |
 | `zalo_send_file` | Gửi file (Excel, PDF, Word...) kèm lời nhắn, chỉ file nằm trong hộp gửi của phiên (xem "Gửi ảnh và file") | Nguy hiểm |
+| `zalo_send_sticker` | Gửi một sticker Zalo theo kiểu hoặc theo vài chữ (xem "Gửi sticker") | Nguy hiểm |
 
 Danh sách trên theo mã nguồn `toha-zalo` 1.5.0. Tên tham số lấy từ mã nguồn: kiểu cuộc chat của
 `zalo_send_message` là `threadType` (0 = chat riêng, 1 = nhóm), và `zalo_get_messages` đọc bằng
@@ -242,6 +243,15 @@ Lệnh dòng lệnh `toha-zalo msg send-file` gửi file khi không có kết n�
 ngay. Thêm `--listen` để nó tự mở kết nối cho lượt gửi đó, nhưng chỉ dùng trên máy KHÔNG chạy MCP
 Zalo, vì kết nối mới sẽ đá MCP ra.
 
+## Gửi sticker
+
+TOHA gửi được **sticker Zalo thật** (không phải ảnh), qua tool `zalo_send_sticker`. Có hai cách dùng:
+
+- **Bạn nhờ TOHA**, ví dụ “gửi sticker chúc mừng cho nhóm Kinh doanh”. Cần tài khoản ở mức Toàn quyền, như gửi tin.
+- **Bot tự gửi** khi đang trả lời khách trên Zalo cá nhân, xem [Bot gửi sticker](25-chatbot.md#bot-gửi-sticker-zalo).
+
+TOHA chọn hình theo kiểu (chào, cảm ơn, vui, chúc mừng, cố lên...) hoặc theo vài chữ bạn nói, lấy từ kho gợi ý sticker của Zalo. Bạn không chọn được đúng một hình cụ thể. Sticker gửi rồi thì khách thấy ngay, như tin nhắn.
+
 ## Tag người, ghi chú, nhắc hẹn và poll
 
 `zalo_send_message` chỉ gửi chữ nên không tag được ai, và MCP của Zalo cũng không có ghi chú, nhắc hẹn hay poll. TOHA
@@ -298,7 +308,7 @@ Kết nối mới mặc định ở mức **Toàn quyền** để có thể dùn
 
 - **Chỉ đọc**: chỉ dùng năm tool đọc.
 - **Ghi nháp**: thêm `zalo_mark_read`, vẫn chặn gửi tin.
-- **Toàn quyền**: cho phép gửi tin (`zalo_send_message`, `zalo_send_image`) và các tool tag người, ghi chú, nhắc hẹn, poll.
+- **Toàn quyền**: cho phép gửi tin (`zalo_send_message`, `zalo_send_image`, `zalo_send_sticker`) và các tool tag người, ghi chú, nhắc hẹn, poll.
 
 Bạn đổi quyền trong menu của chip tài khoản ở trang **Ứng dụng**. Việc nền chạy ở chế độ
 giới hạn vẫn bị MCP Hub chặn gửi tin, dù tài khoản đang đặt Toàn quyền.

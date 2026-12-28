@@ -20,7 +20,7 @@ def wire(*, ask: Callable[[str, str], Awaitable[str]], paused: Callable[[], str]
          loop: asyncio.AbstractEventLoop, notify: Optional[Callable[..., Awaitable[str]]] = None) -> None:
     """`ask(system_prompt, prompt)`: one text-only turn of the background model. `paused()`: why the work TOHA starts
     on its own must wait, "" when it may run. `loop`: the server's event loop, where the engines live.
-    `notify(text, key, bell_only=False)`: a notice for the owner, see `tell_owner`."""
+    `notify(text, key, bell_only=False, group="reminder")`: a notice for the owner, see `tell_owner` and `mention`."""
     _deps.update(ask=ask, paused=paused, loop=loop, notify=notify)
 
 
@@ -67,6 +67,11 @@ def tell_owner(text: str, key: str, bell_only: bool = False) -> str:
     return _on_loop(_deps["notify"](text, key, **({"bell_only": True} if bell_only else {})), 60) or ""
 
 
+def mention(text: str, key: str) -> bool:
+    """Put something good to know in the owner's bell: no Telegram, no ringing phone. True once it is there."""
+    return bool(ready() and _deps["notify"] and _on_loop(_deps["notify"](text, key, bell_only=True, group="connection"), 60))
+
+
 def notice_filed(key: str) -> bool:
     import inbox
     return inbox.filed(key)
@@ -90,6 +95,15 @@ def read_file(attachment: dict) -> Optional[str]:
     if not ready() or Path(name).suffix.lower() not in (*chat_files.doc_text.SUFFIXES, *chat_files.TEXT_SUFFIXES):
         return None
     return _on_loop(_read(attachment), 150)
+
+
+def hear(url: str) -> dict:
+    """What a voice message of personal Zalo says: {"text"}, or {"error", "why"}. The same ears as every other voice
+    message of the owner, the same limits as a voice message a model reads (Zalo's own links only, 25 MB)."""
+    import zalo_voice_history
+    if not ready() or not zalo_voice_history.voice_url({"type": "voice", "attachment": {"url": url}}):
+        return {"error": "not ready or not a Zalo voice link", "why": "loi"}
+    return _on_loop(zalo_voice_history.hear(url), 180)
 
 
 def ask(system_prompt: str, prompt: str, timeout: float = ASK_TIMEOUT_S) -> str:

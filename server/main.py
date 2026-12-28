@@ -290,6 +290,7 @@ import channels          # sổ đăng ký kênh của Hộp thư hội thoại 
 import conversations     # Hộp thư hội thoại khách: kho khách -> hội thoại -> tin (Chatbot V2)
 import group_brain_bridge  # the background model and the event loop, lent to the Group Brain plugin (2026-12-25)
 import owner_desk  # the bot asks its owner on the channel, the owner answers by number (2026-12-27)
+import customer_wait  # the bell for a customer nobody has answered for too long (2026-12-27)
 import customer_profile  # what a bot remembers about one customer, written by the background model (2026-11-12)
 import customer_avatar  # a bot looks at a customer's profile picture once, to address them right (2026-11-30)
 import zalo_personal_channel   # Hộp thư hội thoại: đọc tin Zalo cá nhân từ MCP theo cursor
@@ -20846,11 +20847,11 @@ async def _customer_profile_ask(prompt: str) -> str:
     return final
 
 
-async def _group_brain_notice(text: str, key: str, bell_only: bool = False) -> str:
+async def _group_brain_notice(text: str, key: str, bell_only: bool = False, group: str = "reminder") -> str:
     """A notice of the Group Brain plugin (`group_brain_bridge.wire`). "kept": in the bell, or the owner turned these
     notices off. "outside": Telegram took it and the bell could not be written; `bell_only` then adds it to the bell
     without sending it again. "": nobody has it."""
-    said = {"kind": "system", "source": "group-brain", "group": "reminder", "dedup": key,
+    said = {"kind": "system", "source": "group-brain", "group": group, "dedup": key,
             "label": localefmt.chu("Bộ não nhóm", "Group Brain")}
     if bell_only:
         return "kept" if await _bo_vao_hom_thu("", text, **said) else ""
@@ -22629,6 +22630,11 @@ async def _start_scheduler():
         customer_profile.wire(ask=_customer_profile_ask, get_bot=chatbot_store.get_bot,
                               is_notice=chatbot_runtime.engine_notice)
         customer_profile.start()
+        # 2026-12-27: the bell for a customer nobody has answered for too long, on every account (off until turned on).
+        customer_wait.wire(notify=lambda text, channel: _bo_vao_hom_thu("", text, kind="system", source="chatbot",
+                                                                        label=localefmt.chu("Khách đang chờ", "Customers waiting"),
+                                                                        level="urgent", channel=channel))
+        customer_wait.start()
         # 2026-11-30: a brain that can see looks once at a customer's profile picture (the borrowed-eyes brains), and
         # the inbox's "View profile" lookup finds the picture of a chat whose channel did not give it.
         customer_avatar.wire(look=_customer_avatar_look, profile=_customer_avatar_profile,

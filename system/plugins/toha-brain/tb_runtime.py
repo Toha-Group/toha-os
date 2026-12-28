@@ -109,6 +109,28 @@ def read_file(channel: str, account_id: str, chat_id: str, message_id: str) -> O
     return group_brain_bridge.read_file(sent) if isinstance(sent, dict) else None
 
 
+def hear_voice(channel: str, account_id: str, chat_id: str, message_id: str) -> Optional[dict]:
+    """What a voice message in a personal Zalo group says ({"text"} or {"error", "why"}), None when there is none. The
+    other channels keep no link to a voice message nobody addressed to the bot."""
+    import conversations
+    import group_brain_bridge
+    if channel != "zalo_personal":
+        return None
+    row = conversations.tin_theo_id(channel, account_id, chat_id, message_id)
+    url = (row.get("metadata") or {}).get("audio_url") if row.get("message_type") == "audio" else ""
+    return group_brain_bridge.hear(str(url)) if url else None
+
+
+def outages(account_id: str) -> list:
+    import zalo_personal_channel
+    return zalo_personal_channel.outages(account_id)
+
+
+def mention(text: str, key: str) -> bool:
+    import group_brain_bridge
+    return group_brain_bridge.mention(text, key)
+
+
 def tell_owner(text: str, key: str, bell_only: bool = False) -> str:
     import group_brain_bridge
     return group_brain_bridge.tell_owner(text, key, bell_only)
@@ -158,7 +180,8 @@ class Runtime:
         self.engine = GroupBrainEngine(self.store, fetch_after=_messages_after, resolve_brain_root=brain_root,
                                        complete_fn=_ask_ai, commit_fn=_commit, get_tz=_timezone, get_lang=note_lang,
                                        ai_paused=_ai_paused, is_group=is_group, forget_fn=_forget, fetch_edited=_edited_after,
-                                       owner_says=owner_says, read_file=read_file, tell_owner=tell_owner,
+                                       owner_says=owner_says, read_file=read_file, hear_voice=hear_voice,
+                                       tell_owner=tell_owner, outages=outages, mention=mention,
                                        notice_filed=notice_filed)
         self._lock = threading.Lock()
         self._stop: Optional[threading.Event] = None

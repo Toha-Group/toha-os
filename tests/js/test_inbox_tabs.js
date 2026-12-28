@@ -57,6 +57,9 @@ check("hours: 24 columns, rest hours (21h to 7h) marked, the busiest hour named"
 check("hours: an empty period says so", /ib-hint">ib\.st_empty</.test(S.hoursHtml(Array(24).fill(0))) && /ib\.st_empty/.test(S.hoursHtml(null)));
 check("'waiting for you' opens the Needs you list, by mouse or keyboard", /role="button" tabindex="0" data-go="you"/.test(tiles) &&
   /C\.goWho\(g\.dataset\.go\)/.test(ST) && /e\.key === "Enter" \|\| e\.key === " "/.test(ST));
+const bell = S.waitBellHtml(15, [0, 5, 15, 120]);
+check("the bell for a waiting customer: off, minutes or hours, the saved choice picked, nothing from an older server", (bell.match(/<option/g) || []).length === 4 &&
+  /value="0">ib\.st_bell_off</.test(bell) && /value="15" selected>ib\.st_min#15</.test(bell) && /value="120">ib\.st_hour#2</.test(bell) && S.waitBellHtml(undefined, undefined) === "");
 const bars = S.barsHtml("By channel", [{ label: "<Zalo>", value: 10 }, { label: "Telegram", value: 5 }, { label: "Slack", value: 0 }], "none");
 check("bars: one hue, the longest is full width, the value written at the end, labels escaped",
   /width:100%/.test(bars) && /width:50%/.test(bars) && /width:2%/.test(bars) && /st-num">10</.test(bars) && bars.indexOf("<Zalo>") < 0);

@@ -127,7 +127,7 @@ TOHA tidies the external-folder list itself: any entry whose path collides with 
 
 Handier than the 📁 button when your vault is already open in Obsidian on the machine that runs TOHA.
 
-1. Open the brain picker and press **Connect an Obsidian vault**. TOHA lists the vaults Obsidian knows.
+1. Open the brain picker. TOHA looks for the vaults Obsidian knows and shows the ones not connected yet under **Found on this machine**. To see connected ones too, press **Connect an Obsidian vault**.
 2. Press a vault and tick the **folders the bots that answer customers may read**. With nothing ticked they read nothing.
 3. Press **Connect**.
 
@@ -138,6 +138,7 @@ Good to know:
 - The ticks only hold back bots that answer customers. A bot at **Full access**, and you in your own chats, still read the whole vault.
 - A connected vault is **not** part of TOHA's GitHub backup. Keep backing it up the way you do now.
 - If the vault has its own Git, group chat notes go wherever that Git is pushed.
+- **TOHA in Docker** cannot see the disk of the computer outside, so it finds nothing by itself. In the compose file, mount the vault folder at **its real path**, and mount the computer's `obsidian.json` at `/home/toha/.var/app/md.obsidian.Obsidian/config/obsidian/obsidian.json`. End the line with `:ro` and TOHA can only read the vault.
 
 ### Deleting a brain (to the trash, kept 30 days)
 
@@ -243,6 +244,8 @@ The **Group Brain** plugin reads the group chats you switch on, keeps the origin
 - **Your instructions:** type them in the group's box, one per line. They always beat what TOHA wrote by itself.
 - **The bot's words never become knowledge:** if the bot quotes a wrong price, that line does not enter the notes. Only what people in the group say counts.
 - **Reading files (off by default):** tick it per personal Zalo group to let the AI read PDF, Word, Excel and CSV files sent there, at most 3 files per AI call and 6,000 characters each; when more are sent, TOHA makes further calls until all are read. TOHA skips a whole file that speaks of passwords, codes or keys. A file that was skipped or could not be read is named under **Open questions** of the group. The text of a file is not kept on its own.
+- **Voice messages as text (off by default):** tick it per personal Zalo group and TOHA listens to voice messages, writes the words into the line of the original message and distills them like any other message. Only messages sent after you tick it are heard. They go to the listening service you use (Groq, OpenAI, Gemini or ChatGPT), which may charge your plan; the **offline listener** on the Tools page works on this machine. A machine can mishear names and numbers, so listen to the original for anything important. TOHA does not write down a message that may hold a password or code, it only leaves a line under **Open questions**. A message that cannot be heard is tried 3 times, then named there too. Without a listener, the Group Brain page says how to add one.
+- **Times when messages may be missing:** when the machine is off, the network is down or Zalo cuts the connection, group messages sent then may not arrive. After reconnecting, Zalo sends old messages again; when that did not cover the whole time, the top of the Group Brain page shows from when to when and which groups **may** miss messages, with one line in the bell (the phone does not ring). TOHA cannot know whether anything was really lost: check the groups on your phone, then press **Seen**. Personal Zalo only, for 10 minutes or more, within the last 14 days.
 - **Reminders:** a task with a deadline is mentioned the day before, on the day, and once when it is overdue, after 8 in the morning. The reminder goes to your TOHA bell, **never** into the group. A long list is split, 15 tasks at most per notice. If the bell fails, TOHA tries again after 10 minutes and never reminds you twice. Tick the task in Obsidian and TOHA stops. The AI reads the date from the messages, so the reminder quotes the group's own words for you to compare.
 
 ## INGEST: digesting documents into knowledge

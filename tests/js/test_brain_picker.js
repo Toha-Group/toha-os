@@ -170,6 +170,12 @@ check("nothing is ticked for the owner, and only ticked folders are sent", () =>
   assert.ok(src.includes('data-in="vault-tick"'));
   assert.ok(src.includes("read: Object.keys(vlt.ticks).filter(function (k) { return vlt.ticks[k]; })"));
 });
+check("opening the brain list looks for vaults by itself, and a found one opens its folders before connecting", () => {
+  const src = read("brain-picker.js"), show = src.slice(src.indexOf("  function show() {"), src.indexOf("  function shownEntries()"));
+  assert.ok(show.includes("lookForVaults();"));
+  assert.ok(src.includes('if (act === "vault-see") { loadVaults("", el.getAttribute("data-path")); return; }'));
+  assert.ok(/function lookForVaults\(\) \{\s*if \(isMember\(\)\) return;/.test(src), "owner only");
+});
 check("every vault text exists in both languages", () => {
   const src = read("brain-picker.js"), used = [...new Set(src.match(/bpick\.vault\w*/g))];
   assert.ok(used.length > 15);

@@ -321,9 +321,10 @@
 
   // Obsidian vaults already on this machine (server/connected_vaults.py): list them, connect one with the folders bots
   // may read, change those folders, disconnect. The vault's files never move.
+  // act "" lists them with their folders, "?found=1" only the ones not connected yet.
   async function vaultCall(act, body) {
     try {
-      const r = await fetch("/brains/vaults" + (act ? "/" + act : ""), act
+      const r = await fetch("/brains/vaults" + (act && !body ? act : act ? "/" + act : ""), body
         ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
       const d = await r.json().catch(() => ({}));
       if (d.ok && (act === "connect" || act === "disconnect")) await loadBrains(null, false);

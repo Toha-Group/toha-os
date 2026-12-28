@@ -426,6 +426,17 @@ TOHA only sends an image when all of these hold:
 
 An image that fails these checks stays in the text as written, so you can see in the inbox what the bot tried to send. TOHA does **not** attach files the bot just created on its own: a stranger is steering the bot, so only images the Agent names on purpose go out.
 
+## The bot sends Zalo stickers
+
+On **personal Zalo** a bot can send real Zalo stickers, in private chats and groups. Nothing has to be switched on. It sends one when the customer asks, or when the mood is cheerful or friendly (a hello, a thank-you, congratulations). To get more, fewer or none, say so in the Agent's instructions, for example "never send stickers".
+
+- **At most one sticker per chat every 3 minutes.**
+- The bot is told to send none to an unhappy customer or in a serious talk, and to answer a question in words.
+- A chat whose replies **wait for your approval** gets no sticker, since the draft you approve cannot show one.
+- None is sent either once a person took over the chat, or when the customer wrote again while the bot was writing.
+- The inbox shows it as a sent sticker, counted as the bot's.
+- If sending fails, the customer notices nothing and the error shows on the bot card.
+
 ## The bot speaks like a person, exposing no machine state
 
 A dedicated bot **shows no TOHA status lines** to the person messaging it. This is the sharp difference from your own main TOHA bot (which does show everything, see [Telegram](11-telegram.md), because the owner needs to see how far TOHA has got).

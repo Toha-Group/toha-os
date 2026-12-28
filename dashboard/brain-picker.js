@@ -224,6 +224,8 @@
   var openGroups = {}, withKids = {};
   // view "vaults": the Obsidian vaults of this machine. at: the path of the one opened; ticks: the folders ticked in it.
   var vlt = { list: null, at: "", ticks: {}, busy: false, err: "", group: "" };
+  // The vaults of this machine not connected yet, shown under the brains without being asked for (2026-12-28).
+  var seen = [];
 
   function build() {
     if (pop) return;
@@ -516,7 +518,8 @@
     var err = vlt.err ? '<div class="bp-form-err" role="alert">' + esc(vlt.err) + "</div>" : "";
     if (!vlt.list) return '<div class="bp-vaults">' + (err || '<p class="bp-form-msg">' + esc(t("bpick.vault_wait", null, "Looking for vaults...")) + "</p>") + back + "</div>";
     if (!vlt.list.length) {
-      return '<div class="bp-vaults"><p class="bp-form-msg">' + esc(t("bpick.vault_none", null,
+      return '<div class="bp-vaults"><p class="bp-form-msg">' + esc(vlt.unseen ? t("bpick.vault_unseen", null,
+        "TOHA runs in Docker, so it cannot see this computer's vaults yet. See the Second Brain guide.") : t("bpick.vault_none", null,
         "Obsidian has no vault on the machine running TOHA. Open the vault in Obsidian once, then look again.")) + "</p>" + err + back + "</div>";
     }
     return '<div class="bp-vaults"><p class="bp-form-msg">' + esc(t("bpick.vault_lead", null,
@@ -554,7 +557,8 @@
     if (v) v.folders.forEach(function (f) { if (f.read) vlt.ticks[f.name] = true; });
   }
   // brain: open the vault connected under this folder name as soon as the list arrives.
-  function loadVaults(brain) {
+  // at: open this one (a vault picked in the brain list).
+  function loadVaults(brain, at) {
     vlt = { list: null, at: "", ticks: {}, busy: true, err: "", group: "" };
     var mine = vlt;
     edit = null; view = "vaults"; drawList();
@@ -563,13 +567,29 @@
       vlt.busy = false;
       if (!r.ok) vlt.err = r.error;
       else {
-        vlt.list = r.vaults; vlt.group = r.group_folder;
-        r.vaults.forEach(function (v) { if (brain && v.brain === brain) openVault(v.path); });
+        vlt.list = r.vaults; vlt.group = r.group_folder; vlt.unseen = r.out_of_sight;
+        r.vaults.forEach(function (v) { if (brain ? v.brain === brain : v.path === at) openVault(v.path); });
       }
       drawList();
     });
   }
+  function lookForVaults() {
+    if (isMember()) return;
+    root.TohaBrains.vault("?found=1").then(function (r) {
+      seen = r.ok ? r.vaults : [];           // not found out: say nothing here, the vault view tells why
+      if (open && view === "list" && !reorder) drawSoon();
+    });
+  }
+  function seenHtml() {
+    if (!seen.length) return "";
+    return '<div class="bp-group">' + esc(t("bpick.vault_seen", null, "Found on this machine")) + '</div><div class="bp-vaults">' + seen.map(function (v) {
+      return '<button type="button" class="bp-vault" data-act="vault-see" data-path="' + esc(v.path) + '">' + icon("folder-open") +
+        '<span class="bp-name"><span class="bp-label">' + esc(v.name) + '</span><span class="bp-sub" title="' + esc(v.path) + '">' + esc(v.path) + '</span></span><span class="bp-tag bp-tag-yours">' +
+        esc(t("bpick.vault_go", null, "Connect")) + "</span></button>";
+    }).join("") + "</div>";
+  }
   function onVaultAct(act, el) {
+    if (act === "vault-see") { loadVaults("", el.getAttribute("data-path")); return; }
     if (act === "vault-back") { view = "list"; drawList(); return; }
     if (act === "vault-again") { loadVaults(); return; }
     if (vlt.busy) return;
@@ -583,6 +603,7 @@
       vlt.busy = false;
       if (!r.ok) { vlt.err = r.error; drawList(); return; }
       view = "list";
+      lookForVaults();
       say(call === "disconnect" ? t("bpick.vault_offed", { name: v.name }, "{name} is disconnected. Its files are untouched.")
         : call === "folders" ? t("bpick.vault_saved", { name: v.name }, "Saved what bots may read in {name}.")
         : t("bpick.vault_done", { name: v.name }, "{name} is connected."));
@@ -634,7 +655,7 @@
     if (g != null) return '[data-tog="' + cssEsc(g) + '"]';
     var act = el.getAttribute("data-act");
     if (act === "kid-add") return '[data-act="kid-add"][data-parent="' + cssEsc(el.getAttribute("data-parent") || "") + '"]';
-    if (act === "vault-open") return '[data-act="vault-open"][data-path="' + cssEsc(el.getAttribute("data-path") || "") + '"]';
+    if (act === "vault-open" || act === "vault-see") return '[data-act="' + act + '"][data-path="' + cssEsc(el.getAttribute("data-path") || "") + '"]';
     if (act === "where") return '.bp-where-btn[data-where="' + cssEsc(el.getAttribute("data-where") || "") + '"]';
     var row = el.closest && el.closest(".bp-row[data-value]");
     if (!row) return act ? '[data-act="' + cssEsc(act) + '"]' : null;
@@ -681,7 +702,7 @@
       all.forEach(function (x) { if (x.group) outside(x); });
     }
     listEl.innerHTML = (newAt === "" ? newFormHtml() : "") +
-      (html || '<div class="bp-empty">' + esc(t("bpick.empty", null, "No brain matches.")) + "</div>");
+      (html || '<div class="bp-empty">' + esc(t("bpick.empty", null, "No brain matches.")) + "</div>") + (q || newAt != null || isMember() ? "" : seenHtml());
   }
   // One main brain's sub brains (F1): the "N sub brains" line, and when open the rows, then "Add a sub brain" (or the
   // New brain form, when it was opened from here).
@@ -732,6 +753,7 @@
     if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "nearest" });
     // The counts: the current brain first, then the others (each answer redraws the list). A sub brain in a closed
     // group is asked only when its group opens (F1), so fifty hidden sub brains cost no requests.
+    lookForVaults();
     askCounts(sel.value);
     shownEntries().forEach(function (x) { if (x.value !== sel.value) askCounts(x.value); });
   }

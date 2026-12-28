@@ -127,7 +127,7 @@ Danh sách folder ngoài được TOHA tự dọn: entry nào trùng đường d
 
 Cách này tiện hơn nút 📁 khi kho của bạn đã mở trong Obsidian trên chính máy chạy TOHA.
 
-1. Mở khung chọn brain, bấm **Nối kho Obsidian có sẵn**. TOHA liệt kê các kho Obsidian đang biết.
+1. Mở khung chọn brain. TOHA tự tìm các kho Obsidian đang biết và hiện kho chưa nối ở mục **Tìm thấy trên máy**. Muốn xem cả kho đã nối thì bấm **Nối kho Obsidian có sẵn**.
 2. Bấm vào kho, tick những **thư mục bot trả lời khách được đọc**. Không tick gì thì bot khách không đọc được gì.
 3. Bấm **Nối kho**.
 
@@ -138,6 +138,7 @@ Cần biết trước:
 - Tick chỉ chặn bot trả lời khách. Bot ở mức **Toàn quyền** và chính bạn khi trò chuyện vẫn đọc được cả kho.
 - Kho đã nối **không** đi theo sao lưu GitHub của TOHA. Hãy sao lưu kho theo cách bạn đang làm.
 - Kho có Git riêng thì ghi chú nhóm chat sẽ đi theo nơi Git đó đẩy lên.
+- **TOHA chạy trong Docker** không nhìn thấy ổ đĩa của máy ngoài, nên không tự tìm được. Trong tệp compose, gắn thư mục kho vào container theo **đúng đường dẫn thật** của nó, và gắn tệp `obsidian.json` của máy vào `/home/toha/.var/app/md.obsidian.Obsidian/config/obsidian/obsidian.json`. Thêm `:ro` ở cuối dòng thì TOHA chỉ đọc được kho.
 
 ### Xoá một brain (vào thùng rác, giữ 30 ngày)
 
@@ -243,6 +244,8 @@ Plugin **Bộ não nhóm** đọc những nhóm chat bạn bật, lưu tin gốc
 - **Lời dặn của bạn:** gõ ngay trong ô của nhóm, mỗi dòng một ý. Lời bạn dặn luôn đúng hơn phần TOHA tự viết.
 - **Lời của bot không thành kiến thức:** bot nói sai giá thì câu đó không vào ghi chú. Chỉ lời của người trong nhóm mới được tính.
 - **Đọc tệp (mặc định tắt):** tick ở từng nhóm Zalo cá nhân để AI đọc cả PDF, Word, Excel, CSV gửi vào nhóm. Mỗi lần gọi AI đọc tối đa 3 tệp và 6.000 ký tự mỗi tệp; gửi nhiều hơn thì TOHA gọi thêm lượt để đọc hết. Tệp có nhắc tới mật khẩu, mã hay khóa thì TOHA bỏ qua cả tệp. Tệp bị bỏ qua hoặc không đọc được sẽ có tên trong mục **Còn bỏ ngỏ** của nhóm. Nội dung tệp không được lưu riêng.
+- **Tin thoại thành chữ (mặc định tắt):** tick ở từng nhóm Zalo cá nhân để TOHA nghe tin thoại và ghi thành chữ ngay ở dòng tin gốc, rồi chưng cất như tin thường. Chỉ nghe tin gửi từ lúc bạn tick. Tin thoại được gửi cho bộ nghe bạn đang dùng (Groq, OpenAI, Gemini hoặc ChatGPT), có thể tính phí theo gói của bạn; **Bộ nghe offline** ở trang Công cụ thì nghe ngay trên máy. Máy nghe có thể sai tên và số, nên việc quan trọng hãy mở tin gốc nghe lại. Tin có thể chứa mật khẩu hay mã thì TOHA không ghi, chỉ để lại một dòng trong mục **Còn bỏ ngỏ**. Tin nghe không được thì thử 3 lần rồi cũng ghi ở mục đó. Chưa có bộ nghe thì trang Bộ não nhóm báo cách cài.
+- **Khoảng thời gian có thể thiếu tin:** máy tắt, mất mạng hoặc bị Zalo ngắt thì tin nhóm gửi lúc đó có khi không về. Khi nối lại, Zalo tự gửi bù tin cũ; lần nào bù chưa đủ thì đầu trang Bộ não nhóm hiện từ mấy giờ đến mấy giờ và những nhóm nào **có thể** thiếu, kèm một dòng trong chuông (không rung điện thoại). TOHA không biết chắc có tin nào bị mất hay không, bạn mở nhóm trên điện thoại xem lại rồi bấm **Đã xem**. Chỉ báo cho Zalo cá nhân, khoảng từ 10 phút trở lên, trong 14 ngày gần nhất.
 - **Nhắc việc:** mỗi việc có hạn được nhắc trước một ngày, đúng ngày, và một lần khi quá hạn, sau 8 giờ sáng. Lời nhắc vào chuông TOHA của bạn, **không** nhắn vào nhóm. Có nhiều việc thì TOHA chia ra, mỗi thông báo tối đa 15 việc. Chuông lỗi thì TOHA thử lại sau 10 phút, và không nhắc trùng. Tích xong việc trong Obsidian thì TOHA thôi nhắc. Ngày hạn do AI đọc từ tin nhắn nên lời nhắc kèm luôn câu gốc để bạn đối chiếu.
 
 ## INGEST: tiêu hoá tài liệu thành tri thức

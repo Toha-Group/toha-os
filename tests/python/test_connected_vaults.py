@@ -69,6 +69,21 @@ names = {f["name"]: f for f in v["Kho của tôi"]["folders"]}
 check("folders to tick: the owner's, not hidden ones, memory or Group Brain's", set(names) == {"Sản phẩm", "Riêng tư", "."}, set(names))
 check("nothing is ticked at first", not any(f["read"] for f in names.values()))
 
+# ---- the brain list shows what is not connected yet, by itself (2026-12-28) ----
+found = lambda: cl.get("/brains/vaults", params={"found": 1}).json()  # noqa: E731
+_count, cv._count = cv._count, lambda *_: check("the brain list walks no folder", False)
+check("found: every vault, by name and path only", [set(x) for x in found()["vaults"]] == [{"name", "path"}] * 2 and {x["name"] for x in found()["vaults"]} == set(v), found())
+cv._count = _count
+import deploy_info  # noqa: E402
+_mode, _files = deploy_info.deploy_mode, cv._obsidian_files
+deploy_info.deploy_mode = lambda: "docker"
+check("a container given the list sees the vaults", found()["out_of_sight"] is False and len(found()["vaults"]) == 2)
+cv._obsidian_files = lambda: [_TMP / "none" / "obsidian.json"]
+check("a container given no list says so", found()["out_of_sight"] is True and vaults() == {})
+deploy_info.deploy_mode = lambda: "native"
+check("a computer without Obsidian does not", found()["out_of_sight"] is False)
+deploy_info.deploy_mode, cv._obsidian_files = _mode, _files
+
 # ---- connecting ----
 check("a folder Obsidian does not list is refused", post("connect", path=str(HOME), read=[]).status_code == 404)
 check("a folder holding TOHA is refused", post("connect", path=str(_TMP), read=[]).status_code == 404)
@@ -76,6 +91,7 @@ r = post("connect", path=str(VAULT), read=["Sản phẩm", "khong-co", "memory",
 check("connect", r.status_code == 200 and r.json()["read"] == ["Sản phẩm"], r.text)
 LINK = Path(r.json()["path"])
 check("the vault is a link in the list, marked as a vault", cv._is_link(LINK) and listed()[LINK.name]["vault"] is True and listed()["Brain Default"]["vault"] is False)
+check("a connected vault leaves the found ones", [x["name"] for x in found()["vaults"]] == ["Kho hai"], found())
 check("connecting twice is refused", post("connect", path=str(VAULT), read=[]).status_code == 409)
 
 # ---- what bots read: search, file tools, by the link and by the folder itself ----
@@ -152,6 +168,7 @@ cv._file().write_text(good, encoding="utf-8")
 
 # ---- disconnecting ----
 check("disconnect", post("disconnect", path=str(LINK)).status_code == 200 and LINK.name not in listed() and not os.path.lexists(LINK))
+check("a disconnected vault is found again", "Kho của tôi" in {x["name"] for x in found()["vaults"]})
 check("the vault is untouched", tree(VAULT) == before)
 check("a bot still pointed at the folder reads nothing", cg.ds_tai_lieu(VAULT) == [] and bot_paths.closed(VAULT / "Sản phẩm" / "gia.md", VAULT, "42"))
 check("disconnecting again is refused", post("disconnect", path=str(VAULT)).status_code == 409)

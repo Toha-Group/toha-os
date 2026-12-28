@@ -49,6 +49,7 @@ import bot_need_human
 import bot_owner_identity
 import bot_paths
 import bot_reaction
+import bot_sticker
 import bot_private_reply
 import bot_split
 import bot_linked_docs
@@ -738,6 +739,9 @@ def build_bot_prompt(bot: dict, turn_meta: Optional[dict] = None) -> str:
     # The channel of THIS turn can put an emoji reaction on the customer's message (0.334.0, bot_reaction).
     if (bot or {}).get("_kenh_luot") in bot_reaction.CHANNELS:
         phan.append(bot_reaction.PROMPT_HINT)
+    # ... and send a sticker (bot_sticker). Set only by a live turn that may send one: a draft or a try-out cannot.
+    if (bot or {}).get("_sticker_hint"):
+        phan.append(bot["_sticker_hint"])
     # The bot says itself when a person must step in (issue #2167), on every channel.
     phan.append(bot_need_human.PROMPT_HINT)
     # Lượt Tự đánh giá do _make_answer_fn gắn. Cờ chứ không suy từ meta: prompt được dựng ở đây,
@@ -2877,6 +2881,12 @@ _DAU_BI = ("chưa có thông tin", "không có thông tin", "chưa nắm đượ
            "em chưa rõ", "chưa trả lời được")
 
 
+def _words_only(dap: str) -> str:
+    """An answer the owner reads or sends (a draft, a try-out) without the lines asking for a reaction or a sticker:
+    only a live turn carries those out, and here they would reach the customer as text."""
+    return bot_sticker.pick(bot_reaction.pick(dap)[0])[0]
+
+
 def _co_bi(dap: str) -> bool:
     d = str(dap or "").lower()
     return any(x in d for x in _DAU_BI)
@@ -3588,6 +3598,10 @@ def _make_answer_fn(bot_id: str, reply_delay: bool = False, *, after_wait=None):
             text = bot_gateway.noi_tin([*previous, text])
         _compose_started(on_compose)
         cfg["_kenh_luot"] = kenh_luot
+        # A sticker is a message: none where the owner approves the replies first.
+        can_sticker = (kenh_luot in bot_sticker.CHANNELS and not owner_desk.holds(cfg, meta or {})
+                       and conversations.che_do(kenh_luot, aid_luot, chat_id) != "draft")
+        cfg["_sticker_hint"] = bot_sticker.prompt_hint(aid_luot, chat_id) if can_sticker else ""
         # Several short messages (issue #1833): the capability table of bot_split decides, for the hint and the join below.
         split_here = bot_split.splits(kenh_luot, chat_id)
         cfg["_split"] = split_here
@@ -3715,6 +3729,16 @@ def _make_answer_fn(bot_id: str, reply_delay: bool = False, *, after_wait=None):
             reaction = rp_dec.reaction or None       # the judge chose one when it let the bot speak
         if kenh_luot not in bot_reaction.CHANNELS:
             reaction = None
+        # The Agent's sticker (`[STICKER:<mood>]`, bot_sticker): out of the text on every channel. Checked again here: the
+        # owner may have switched the chat to approval while the bot was writing.
+        sticker, sticker_asked = None, False
+        if not loi_ky_thuat and dap:
+            dap, sticker, sticker_asked = bot_sticker.pick(dap)
+            out = dict(out or {})
+            out["text"] = dap
+        if sticker and (kenh_luot not in bot_sticker.CHANNELS or bot_sticker.waiting(aid_luot, chat_id)
+                        or conversations.che_do(kenh_luot, aid_luot, chat_id) == "draft" or owner_desk.holds(cfg, meta or {})):
+            sticker = None
         # Check before separating a private reply, which can itself contain the marker.
         note = None if loi_ky_thuat else escalation_note(dap)
         # The bot's one private message to a commenter (2026-11-30, `[PRIVATE_REPLY: ...]`, bot_private_reply): always
@@ -3778,7 +3802,7 @@ def _make_answer_fn(bot_id: str, reply_delay: bool = False, *, after_wait=None):
             })
             keep_turn_sends(cfg, meta or {}, turn_sends)
             return {"text": "", "files": [], "im_lang": True, "private_reply": private_text}
-        if not loi_ky_thuat and reaction and not dap.strip() and not (out or {}).get("files"):
+        if not loi_ky_thuat and reaction and not sticker and not dap.strip() and not (out or {}).get("files"):
             # Only a reaction, no words (0.334.0): the customer gets the reaction, nothing else is sent.
             _rp_retract(rp_dec, "agent_silent")
             _BI_LIEN_TIEP[(bot_id, chat_id)] = 0
@@ -3799,7 +3823,7 @@ def _make_answer_fn(bot_id: str, reply_delay: bool = False, *, after_wait=None):
         # minute, longer than the random reply time, so the bot skipped the wait and with it the check, and answered a
         # customer a staff member had already answered meanwhile.
         taken = False
-        if not loi_ky_thuat and (dap.strip() or (out or {}).get("files")):
+        if not loi_ky_thuat and (dap.strip() or sticker or (out or {}).get("files")):
             if reply_delay:
                 await _pace_reply(cfg, kenh_luot, aid_luot, chat_id, turn_clock)
             taken = _person_took_over(cfg, meta or {}, kenh_luot, aid_luot, chat_id, since=turn_started)
@@ -3820,9 +3844,9 @@ def _make_answer_fn(bot_id: str, reply_delay: bool = False, *, after_wait=None):
         # Zalo chat riêng: khách đã nhắn thêm chữ trong lúc bot soạn thì câu này là CŨ (0.172.0). Không gửi, không vào
         # Hộp thư như lời bot nói; lượt kế tiếp đọc cả tin mới lẫn tin của lượt này và trả lời một lần.
         stale = False
-        if not loi_ky_thuat and dap and _luot_cu(meta):
+        if not loi_ky_thuat and (dap or sticker) and _luot_cu(meta):
             stale = True
-        elif (not loi_ky_thuat and dap and callable(defer_if_waiting)
+        elif (not loi_ky_thuat and (dap or sticker) and callable(defer_if_waiting)
               and not turn_sends and not need_human and not private_text
               and (no_tools or cfg.get("muc_quyen") in ("suggest", "read_docs"))):
             # A privileged turn may only be repeated with evidence no tools ran.
@@ -3840,6 +3864,22 @@ def _make_answer_fn(bot_id: str, reply_delay: bool = False, *, after_wait=None):
             # The photo links this turn showed, so the turn that answers instead shows them too (a group photo kept
             # by `gan_anh_cho` is taken once, issue #2372).
             return {"text": "", "files": [], "im_lang": True, "khach_nhan_them": True, "photos": turn_photo_links(meta_photos)}
+        if sticker_asked and not dap.strip() and not (out or {}).get("files"):
+            # Only a sticker, no words: the customer gets the sticker, nothing else is sent. Its echo from Zalo puts it in
+            # the inbox as the bot's (`zalo_personal_channel.remember_bot_sticker`).
+            _rp_retract(rp_dec, "agent_silent")
+            _BI_LIEN_TIEP[(bot_id, chat_id)] = 0
+            chatbot_log.ghi(bot_id, {
+                "chat_id": chat_id, "chat_type": (meta or {}).get("chat_type"),
+                "user_name": (meta or {}).get("user_name"), "hoi": text,
+                "dap": f"(bot chỉ gửi sticker: {sticker})" if sticker else "(bot chỉ định gửi sticker, TOHA đã bỏ qua)",
+                "loi": "", "bo_qua": "bot_sticker_only",
+                "co_tai_lieu": bool(tl.get("co")), "nguon": tl.get("nguon"),
+                "chuyen_nguoi": False, "bi": False,
+                "muc_quyen": cfg.get("muc_quyen") or "suggest",
+            })
+            keep_turn_sends(cfg, meta or {}, turn_sends)
+            return {"text": "", "files": [], "im_lang": True, "reaction": reaction, "sticker": sticker}
         # Images the Agent asked to send (0.84.3): `![...](path)` inside the bot's own brain becomes a file the
         # channel sends after the text. Only on channels that send files; see bot_images for the gates.
         segments = [] if kenh_luot == "messenger" and split_here and (meta or {}).get("chat_type") == "private" else None
@@ -3989,6 +4029,9 @@ def _make_answer_fn(bot_id: str, reply_delay: bool = False, *, after_wait=None):
         if reaction:
             out = dict(out or {})
             out["reaction"] = reaction
+        if sticker:
+            out = dict(out or {})
+            out["sticker"] = sticker
         if segments and out.get("files") and not private_text:
             out["_photo_segments"] = segments
         if private_text:
@@ -4249,6 +4292,7 @@ async def manual_answer(conv: dict, msgs: list, draft: bool = False, instruction
                 "error": out.strip()[:300] or localefmt.chu("Bot không soạn được câu trả lời",
                                                             "The bot could not draft a reply")}
     dap = bot_need_human.pick(str((out or {}).get("text") or "").strip())[0]      # the owner is already here
+    dap = _words_only(dap)
     if not dap or is_silent_answer(dap):
         return {"ok": True, "silent": True, "text": "", "meta": meta}
     return {"ok": True, "silent": False, "text": bot_split.joined(dap), "meta": meta}
@@ -4557,6 +4601,7 @@ async def try_message(bot_id: str, text: str, chat_type: str = "private", mentio
                 "error": res.strip()[:300] or localefmt.chu("Bot không soạn được câu trả lời",
                                                             "The bot could not draft a reply")}
     dap, need_human = bot_need_human.pick(str((res or {}).get("text") or "").strip())
+    dap = _words_only(dap)
     if need_human is None:
         need_human = carried_need_human(res)
     note = escalation_note(dap)

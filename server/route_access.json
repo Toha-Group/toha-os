@@ -531,6 +531,7 @@
 "POST /connect/zalo/start": "owner",
 "POST /conversations/tags": "owner",
 "POST /conversations/tags/{tag_id}": "owner",
+"POST /conversations/wait-bell": "owner",
 "POST /conversations/zalo/{conn_id}/watch": "owner",
 "POST /conversations/{conv_id}/agent-chat": "owner",
 "POST /conversations/{conv_id}/agent-chat/action": "owner",

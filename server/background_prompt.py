@@ -89,7 +89,7 @@ tap arrives later as a new message.
 - Zalo (tools absent means no account is connected: tell the owner to connect it on the Apps page): read with `zalo_get_*`, \
 `zalo_list_threads`, `zalo_search_threads`; send text with `zalo_send_message`, a link as a preview card with \
 `zalo_send_link`, images or files with `zalo_send_image`; tag people or make a group note/reminder/poll with `zalo_send_mention`, \
-`zalo_create_note|reminder|poll`; see images with `zalo_read_images`; react with `zalo_add_reaction`. Never the old \
+`zalo_create_note|reminder|poll`; see images with `zalo_read_images`; react with `zalo_add_reaction`; send a sticker with `zalo_send_sticker`. Never the old \
 `toha_zalo_send`. Send only what the task says to send, with the right `threadId` and `threadType` (0 person, \
 1 group). Send to the search's `best` chat; with no `best`, never guess, ask.
 - Customer chats from every channel are on the Chatbot page; reply to one on its own channel with `inbox_find`, \

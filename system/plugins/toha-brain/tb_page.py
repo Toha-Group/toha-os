@@ -69,6 +69,23 @@ def _strings() -> dict:
                    "mật khẩu hay mã thì TOHA bỏ qua.",
                    "Also read Word, Excel and PDF files sent to the group (personal Zalo only). Their text goes to the AI. "
                    "TOHA skips a file that speaks of passwords or codes."),
+        "voice": t("Nghe tin thoại gửi vào nhóm từ lúc bật và ghi thành chữ (chỉ Zalo cá nhân). Tin thoại được gửi cho bộ nghe "
+                   "bạn đang dùng (Groq, OpenAI, Gemini hoặc ChatGPT), có thể tính phí theo gói của bạn; Bộ nghe offline thì nghe "
+                   "ngay trên máy. Tin có thể chứa mật khẩu hay mã thì TOHA không ghi.",
+                   "Listen to voice messages sent to the group from now on and write them down (personal Zalo only). They go to "
+                   "the listening service you use (Groq, OpenAI, Gemini or ChatGPT), which may charge your plan; the offline "
+                   "listener works on this machine. TOHA does not write down one that may hold a password or code."),
+        "no_ear": t("Chưa nghe được vì TOHA chưa có bộ nghe. Cài Bộ nghe offline ở trang Công cụ, hoặc thêm khóa Groq, OpenAI "
+                    "hay Gemini ở trang Models. Tin thoại gửi sau đó sẽ được ghi.",
+                    "Nothing was heard because TOHA has no listener yet. Install the offline listener on the Tools page, or add "
+                    "a Groq, OpenAI or Gemini key on the Models page. Voice messages sent after that are written down."),
+        "gaps_title": t("Nhóm Zalo có thể thiếu tin", "Zalo groups may miss messages"),
+        "gaps_why": t("TOHA mất kết nối Zalo trong lúc này (máy tắt, mất mạng hoặc Zalo ngắt) và Zalo không gửi lại đủ tin cũ. "
+                      "Bạn mở nhóm trên điện thoại xem lại, có gì quan trọng thì nhắn lại vào nhóm để TOHA ghi.",
+                      "TOHA was not connected to Zalo then (machine off, no network, or cut by Zalo) and Zalo did not send all the "
+                      "old messages again. Check the groups on your phone, and post anything important again so TOHA records it."),
+        "gap": t("Từ {a} đến {b}: {g}", "From {a} to {b}: {g}"),
+        "gaps_seen": t("Đã xem", "Seen"),
         "remind": t("Nhắc tôi việc trong nhóm sắp tới hạn (vào chuông TOHA, không nhắn vào nhóm)",
                     "Remind me of group tasks that are nearly due (in the TOHA bell, never in the group)"),
         "save": t("Lưu lời dặn", "Save instructions"),
@@ -136,6 +153,7 @@ _HTML = """<!doctype html>
   <header><div><h1 id="title"></h1><p class="muted" id="subtitle"></p></div><button id="distill"></button></header>
   <p class="bad" id="problem" role="alert"></p>
   <section><h2 id="readyTitle"></h2><div id="ready"></div></section>
+  <section id="gaps" hidden></section>
   <section><h2 id="groupsTitle"></h2><label class="muted"><input type="checkbox" id="remind"> <span id="remindText"></span></label><div id="groups"></div><p class="muted" id="offNote"></p></section>
   <section><h2 id="noticeTitle"></h2><p class="notice" id="notice"></p><button class="ghost" id="copy"></button></section>
   <section><h2>Telegram</h2><p style="margin:0" id="telegram"></p></section>
@@ -221,17 +239,21 @@ function profileBox(g) {
   };
   box.append(label, el("p", T.own_hint, "muted"), save, said);
   if (g.channel === "zalo_personal") {
-    const files = el("label", "", "muted"), tick = el("input");
-    tick.type = "checkbox";
-    tick.checked = g.read_files;
-    tick.onchange = async () => {
-      try {
-        await post("read-files", {key: g.key, on: tick.checked});
-        g.read_files = tick.checked;
-      } catch (e) { tick.checked = !tick.checked; byId("problem").textContent = T.failed + ": " + e.message; }
-    };
-    files.append(tick, " " + T.files);
-    box.append(el("p"), files);
+    for (const [field, path, words] of [["read_files", "read-files", T.files], ["hear_voice", "hear-voice", T.voice]]) {
+      const line = el("p"), label = el("label", "", "muted"), tick = el("input");
+      tick.type = "checkbox";
+      tick.checked = g[field];
+      tick.onchange = async () => {
+        try {
+          await post(path, {key: g.key, on: tick.checked});
+          g[field] = tick.checked;
+        } catch (e) { tick.checked = !tick.checked; byId("problem").textContent = T.failed + ": " + e.message; }
+      };
+      label.append(tick, " " + words);
+      line.append(label);
+      box.append(line);
+    }
+    if (g.voice_problem) box.append(el("p", T.no_ear, "bad"));
   }
   return box;
 }
@@ -279,6 +301,17 @@ function groupRow(g, data) {
   return tr;
 }
 
+function drawGaps(gaps) {
+  const box = byId("gaps"), list = el("ul"), seen = el("button", T.gaps_seen, "ghost");
+  box.hidden = !gaps.length;
+  list.append(...gaps.map((g) => el("li", T.gap.replace("{a}", time(g.from)).replace("{b}", time(g.to)).replace("{g}", () => g.groups.join(", ")))));
+  seen.onclick = async () => {
+    try { await post("gaps-seen", {to: gaps[0].to}); } catch (e) { byId("problem").textContent = T.failed + ": " + e.message; }
+    load();
+  };
+  box.replaceChildren(el("h2", T.gaps_title), el("p", T.gaps_why, "muted"), list, seen);
+}
+
 function drawGroups(data) {
   if (!data.groups.length) { byId("groups").textContent = T.empty; return; }
   const table = el("table"), head = el("tr"), thead = el("thead"), body = el("tbody");
@@ -298,11 +331,12 @@ async function load() {
     byId("notice").textContent = data.notice_template;
     byId("telegram").textContent = data.telegram_guide;
     byId("remind").checked = data.remind;
-    const now = JSON.stringify([data.groups, data.brains, data.readiness]);
+    const now = JSON.stringify([data.groups, data.brains, data.readiness, data.gaps]);
     if (now !== last) {       // redrawing only on a change keeps an open drop-down open
       last = now;
       drawSteps(data.readiness.items);
       drawGroups(data);
+      drawGaps(data.gaps);
     }
     if (byId("problem").textContent === T.offline) byId("problem").textContent = "";
     timer = setTimeout(load, data.working ? 2000 : 15000);

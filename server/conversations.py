@@ -1576,6 +1576,25 @@ def khach_dang_cho(item: dict, hesitant=None) -> bool:
     return not la_tin_ket_ban(item.get("last_message"))
 
 
+def waiting_since(ids) -> Dict[int, dict]:
+    """{conversation id: {"since", "last"}} of the customer messages nobody answered and the owner has not opened: the
+    first and the last of the unread ones after the latest answer. Reactions and friend-request notices do not wait."""
+    out: Dict[int, dict] = {}
+    with _lock:
+        db = _conn()
+        for cid in [int(i) for i in ids][:MAX_STATE_ROWS]:
+            row = db.execute("SELECT unread_count FROM conversations WHERE id=?", (cid,)).fetchone()
+            unread = db.execute(
+                "SELECT created_at, text, message_type FROM messages WHERE conversation_id=? AND sender_type='customer'"
+                " AND created_at>COALESCE((SELECT MAX(created_at) FROM messages WHERE conversation_id=?"
+                " AND sender_type IN ('ai','human')), 0) ORDER BY created_at DESC, id DESC LIMIT ?",
+                (cid, cid, int(row["unread_count"]) if row else 0)).fetchall()
+            at = [float(m["created_at"]) for m in unread if m["message_type"] != "reaction" and not la_tin_ket_ban(m["text"])]
+            if at:
+                out[cid] = {"since": min(at), "last": max(at)}
+    return out
+
+
 BOT_KHONG_CO = "-"      # giá trị `bot_id` của bộ lọc để chỉ lấy cuộc chat KHÔNG có bot trực
 
 # The inbox's quick row (owner, 2026-11-24: "lọc tin nhắn, lọc bình luận, lọc số điện thoại riêng"): a Facebook Page

@@ -187,6 +187,8 @@ def _http_status(request, ctx):
             "retry_at": float(st.get("retry_at") or 0.0),
             "profile": _profile_row(st),
             "read_files": bool(cfg.get("read_files")),
+            "hear_voice": bool(cfg.get("hear_from")),
+            "voice_problem": str(st.get("voice_problem") or "") if cfg.get("hear_from") else "",
             "own_words": "\n".join(_own_words(item["channel"], item["account_id"], item["chat_id"])[1].values()) if cfg.get("enabled") else "",
         })
     return {
@@ -196,6 +198,7 @@ def _http_status(request, ctx):
         "zalo_risk_accepted": bool(runtime.store.config.get("zalo_risk_accepted")),
         "brains": [{"id": b["id"], "label": b["label"]} for b in brains],
         "groups": rows,
+        "gaps": runtime.engine.gaps(),
         "readiness": toha_setup_status.evaluate(),
         "notice_template": _group_notice(),
         "telegram_guide": _telegram_guide(),
@@ -249,6 +252,22 @@ async def _http_read_files(request, ctx):
     return {"ok": True} if ok else {"ok": False, "error": localefmt.chu("Không thấy nhóm này", "This group was not found")}
 
 
+async def _http_hear_voice(request, ctx):
+    body = await request.json()
+    ok = isinstance(body, dict) and tb_runtime.shared().store.set_hear_voice(str(body.get("key") or ""), body.get("on") is True)
+    return {"ok": True} if ok else {"ok": False, "error": localefmt.chu("Không thấy nhóm này", "This group was not found")}
+
+
+async def _http_gaps_seen(request, ctx):
+    """The owner looked at every outage shown up to `to`."""
+    body = await request.json()
+    runtime = tb_runtime.shared()
+    shown = {g["account_id"]: g["to"] for g in reversed(runtime.engine.gaps())}
+    for account, to in shown.items():
+        runtime.store.mark_gaps(account, "seen", min(to, float(body.get("to") or 0)))
+    return {"ok": True}
+
+
 async def _http_remind(request, ctx):
     body = await request.json()
     store = tb_runtime.shared().store
@@ -290,5 +309,7 @@ def register(ctx):
     ctx.register_http("api/group", _http_update_group, methods=("POST",))
     ctx.register_http("api/own-words", _http_own_words, methods=("POST",))
     ctx.register_http("api/read-files", _http_read_files, methods=("POST",))
+    ctx.register_http("api/hear-voice", _http_hear_voice, methods=("POST",))
+    ctx.register_http("api/gaps-seen", _http_gaps_seen, methods=("POST",))
     ctx.register_http("api/remind", _http_remind, methods=("POST",))
     ctx.register_http("api/distill", _http_distill, methods=("POST",))

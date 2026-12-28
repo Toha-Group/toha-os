@@ -227,6 +227,19 @@ def on_machine() -> list:
     return sorted(found.values(), key=lambda p: (_key(p.name), _key(p)))
 
 
+def found() -> list:
+    """The vaults of this machine not connected yet, by name and path only: asked each time the brain list opens, so no
+    folder is walked for it."""
+    rows = _records()
+    return [{"path": str(v), "name": v.name} for v in on_machine() if not (rows.get(_key(v)) or {}).get("on")]
+
+
+def out_of_sight() -> bool:
+    """TOHA runs in a container that was given no Obsidian list: the vaults of the computer outside cannot be seen."""
+    import deploy_info
+    return deploy_info.deploy_mode() == "docker" and not any(f.is_file() for f in _obsidian_files())
+
+
 def _refusal(vault: Path) -> str:
     """A folder TOHA lives in, or that is a brain already, cannot be connected: it would hold itself."""
     import config

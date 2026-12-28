@@ -1,6 +1,7 @@
 """Connecting an Obsidian vault that is already on this machine (connected_vaults.py). Owner only (route_access.json).
 
-- `GET  /brains/vaults`             the vaults Obsidian knows here, each with its folders and what bots may read
+- `GET  /brains/vaults`             the vaults Obsidian knows here, each with its folders and what bots may read.
+                                    `?found=1`: only the ones not connected yet, by name (the brain list asks it)
 - `POST /brains/vaults/connect`     {path, read: [folder names]}
 - `POST /brains/vaults/folders`     {path, read}: change the ticks
 - `POST /brains/vaults/disconnect`  {path}: the link goes, the vault stays as it is
@@ -57,9 +58,9 @@ def register(app, safe_name: Callable[[str], str], changed: Callable[[], None]) 
     router = APIRouter()
 
     @router.get("/brains/vaults")
-    async def vaults_list():
-        rows, bad = await _call(cv.listing)
-        return bad or {"ok": True, "vaults": rows, "group_folder": cv.GROUP_DIR}
+    async def vaults_list(found: bool = False):
+        rows, bad = await _call(cv.found if found else cv.listing)
+        return bad or {"ok": True, "vaults": rows, "group_folder": cv.GROUP_DIR, "out_of_sight": not rows and cv.out_of_sight()}
 
     @router.post("/brains/vaults/connect")
     async def vaults_connect(request: Request):

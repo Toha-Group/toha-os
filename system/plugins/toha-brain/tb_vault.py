@@ -52,6 +52,8 @@ LABELS = {
         "sec_questions": "Còn bỏ ngỏ",
         "file_failed": "Chưa đọc được tệp {name}, bạn mở xem giúp",
         "file_secret": "Không đọc tệp {name} vì có nhắc tới mật khẩu, mã hoặc khoá",
+        "voice_failed": "Chưa nghe được tin thoại của {name}, bạn mở nghe trực tiếp",
+        "voice_secret": "Không ghi lại tin thoại của {name} vì có thể có mật khẩu, mã hoặc khóa",
         "topic_fallback": "Ghi chú chung",
         "customer_fallback": "Chưa rõ tên",
         "home_title": "Bộ não nhóm",
@@ -114,6 +116,8 @@ LABELS = {
         "sec_questions": "Open questions",
         "file_failed": "The file {name} could not be read, please open it yourself",
         "file_secret": "The file {name} was not read because it speaks of passwords, codes or keys",
+        "voice_failed": "The voice message of {name} could not be heard, please listen to it yourself",
+        "voice_secret": "The voice message of {name} was not written down because it may hold a password, code or key",
         "topic_fallback": "General notes",
         "customer_fallback": "Unnamed",
         "home_title": "Group Brain",
@@ -322,6 +326,16 @@ class GroupBrainVault:
             self._drop_made_from(state, group, {bid}, {bid: f"{Path(rel).stem} {m['head'][2:7]}"})
             return True
         return False
+
+    def write_heard(self, group: dict, msg: dict) -> None:
+        """Put what a voice message says into its archive line, unless the line changed meanwhile (recalled, or the
+        owner's own words)."""
+        bid, empty = raw_block_id(msg["id"]), self.L["kinds"]["audio"]
+        rel = self.raw_file(group, msg.get("ts", 0))
+        text = self.read_text(rel) or ""
+        m = next((m for m in self._raw_line().finditer(text) if m["id"] == bid), None)
+        if m and m["body"] == empty:
+            self.write_text(rel, text[:m.start("body")] + md_inline(redact(msg["text"])) + text[m.end("body"):])
 
     def hide_values(self, group: dict, fixes: dict[str, dict]) -> tuple[int, int]:
         """Take secrets out of what was written before the hiding rules knew them. `fixes`: archive id -> {"values": the

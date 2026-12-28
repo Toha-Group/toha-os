@@ -10,10 +10,11 @@ from typing import Callable, Optional
 
 import localefmt
 import tb_due
+import tb_gaps
 import tb_profile
 from tb_distill import SYSTEM_PROMPT, build_prompt, parse_result, service_problem
 from tb_store import GroupBrainStore
-from tb_text import (hidden_values, hide_alone, hide_follow_up, local_time, looks_like_secret, names_secret,
+from tb_text import (FOLLOW_SECONDS, hidden_values, hide_alone, hide_follow_up, local_time, looks_like_secret, names_secret,
                      points_back, redact, short_id, speaks_of_secrets)
 from tb_vault import LABELS, GroupBrainVault, raw_block_id, vault_lang
 
@@ -25,6 +26,10 @@ SERVICE_RETRY_FIRST_SECONDS = 900.0
 # A batch whose answer cannot be read this many times is set aside, so one odd message never blocks the group. It is
 # kept: tried again by itself once, later, and each time the owner presses "Distill now".
 UNREADABLE_MAX = 5
+GAPS_EVERY_SECONDS = 300.0
+VOICE_TRIES = 3        # then the owner is asked to listen to it; the other messages do not wait longer than that
+VOICE_RETRY_SECONDS = 120.0
+VOICE_CODE_WORDS = 12   # a password was just spoken of and somebody says no more than this: it may be the password
 MAX_FILES = 3          # documents read in one AI call; the messages from the next one on go into another call
 REMIND_RETRY_SECONDS = 600.0    # the bell did not take a notice: not every round, still the same morning
 SET_ASIDE_RETRY_SECONDS = 6 * 3600.0
@@ -138,7 +143,10 @@ class GroupBrainEngine:
         clock: Optional[Callable[[], float]] = None,
         owner_says: Optional[Callable[[str, str, str], list[str]]] = None,
         read_file: Optional[Callable[[str, str, str, str], Optional[str]]] = None,
+        hear_voice: Optional[Callable[[str, str, str, str], Optional[dict]]] = None,
         tell_owner: Optional[Callable[..., str]] = None,
+        outages: Optional[Callable[[str], list]] = None,
+        mention: Optional[Callable[[str, str], bool]] = None,
         notice_filed: Optional[Callable[[str], bool]] = None,
     ):
         self.store = store
@@ -154,6 +162,10 @@ class GroupBrainEngine:
         self.fetch_edited = fetch_edited    # messages edited in the chat after a moment, the oldest edit first
         self.clock = clock or time.time
         self.read_file = read_file          # the text of a document sent in a group, "" when it cannot be read, None when it is none
+        self.hear_voice = hear_voice        # what a voice message says: {"text"} or {"why"}, None when it is none
+        self.outages = outages              # when a personal Zalo account was not connected: [(from, to)]
+        self.mention = mention              # a quiet line in the owner's bell
+        self._gaps_at = 0.0
         self.tell_owner = tell_owner        # a notice for the owner, see server/group_brain_bridge.py
         self.notice_filed = notice_filed    # whether the bell has the notice of this key
         self.owner_says = owner_says        # what the owner says about a group, in the owner's own words
@@ -541,14 +553,82 @@ class GroupBrainEngine:
                 texts[msg["id"]] = redact(text)
         return texts, unread, len(chunk)
 
+    def _hear_voices(self, cfg_entry: dict, g: dict, vault: GroupBrainVault, brain_root: Path, chunk: list[dict]) -> str:
+        """Write down the voice messages of `chunk` sent since the owner asked for it. "heard": messages changed, look
+        them up again. "wait": one could not be heard just now. "": nothing left to hear. Each result is saved at once:
+        hearing may cost money, so no message is heard twice."""
+        labels = {lang["kinds"]["audio"] for lang in LABELS.values()}
+        vault.touched.clear()
+        heard = failed = 0
+        for msg in chunk:
+            since = float((self.store.get_group_config(cfg_entry["key"]) or {}).get("hear_from") or 0)
+            if not self.hear_voice or not since or failed >= VOICE_TRIES:
+                break
+            if msg.get("voice") or msg.get("by_bot") or msg["text"] not in labels or msg["ts"] < since:
+                continue
+            try:
+                got = self.hear_voice(cfg_entry["channel"], cfg_entry["account_id"], cfg_entry["chat_id"], msg["id"]) or {"why": "none"}
+            except Exception as exc:
+                _log(f"voice message not heard: {type(exc).__name__}")
+                got = {"why": "error"}
+            said, why = str(got.get("text") or "").strip(), str(got.get("why") or "")
+            g["voice_problem"] = "no_ear" if why == "thieu_key" else ""
+            if said:
+                self._keep_voice(g, vault, msg, said, chunk)
+            elif why in ("none", "thieu_key", "khong_nghe_ro", "rong"):     # no words, or nobody to hear them
+                msg["voice"] = "none"
+            else:
+                msg["voice_tries"] = int(msg.get("voice_tries") or 0) + 1
+                if why == "qua_lon" or msg["voice_tries"] >= VOICE_TRIES:
+                    msg["voice"] = "voice_failed"
+                else:
+                    failed += 1
+            heard += 1
+            self.store.save_state()
+        self._commit_vault(brain_root, vault, f"toha-brain: write down voice messages for {g['note']}")
+        return "wait" if failed else "heard" if heard else ""
+
+    def _keep_voice(self, g: dict, vault: GroupBrainVault, msg: dict, said: str, chunk: list[dict]) -> None:
+        """Keep the words of one voice message, unless they may be a secret: a machine writes a spoken code down in too
+        many ways to hide only the code. The messages around it are read again knowing what was said: it may name the
+        password that was typed next to it."""
+        around = {id(m): m for m in [*(g.get("pending_messages") or []), *chunk]}
+        around = sorted(around.values(), key=lambda m: int(m.get("row_id") or 0))
+        at = next(n for n, m in enumerate(around) if m is msg)
+        texts = {id(m): m["text"] for m in around}
+        spoken = {**msg, "text": said}
+        self._hide_secrets(g, spoken, around[:at])
+        waiting: dict = {}
+        hide_follow_up(waiting, msg["sender_id"], said, msg["ts"])
+        for m in around[at + 1:]:
+            m["text"] = hide_follow_up(waiting, m["sender_id"], m["text"], m["ts"])
+        fixes = {raw_block_id(m["id"]): {"values": hidden_values(texts[id(m)], m["text"]), "quote": False}
+                 for m in around if m["text"] != texts[id(m)]}
+        if fixes:
+            vault.hide_values(g, fixes)
+            g["hidden_ids"] = [*(g.get("hidden_ids") or []), *fixes][-REMEMBERED_IDS:]
+        named_near = any(-FOLLOW_SECONDS <= m["ts"] - msg["ts"] <= NAMED_AFTER_SECONDS
+                         and (speaks_of_secrets(m["text"]) or names_secret(m["text"]) or "[redacted" in m["text"])
+                         for m in around if m is not msg)
+        if (spoken["text"] != said or redact(said) != said or speaks_of_secrets(said) or looks_like_secret(said)
+                or (named_near and len(said.split()) <= VOICE_CODE_WORDS)):
+            msg["voice"] = "voice_secret"
+            return
+        msg.update(text=f"{msg['text']} {said}", voice="heard")
+        vault.write_heard(g, msg)
+
     @staticmethod
     def _note_unread(result: dict, chunk: list[dict], unread: dict, vault: GroupBrainVault) -> None:
-        """Name the documents nobody read among the open questions: they leave the notes with their message, like the rest."""
+        """Name the documents nobody read, and the voice messages nobody heard, among the open questions: they leave the
+        notes with their message, like the rest."""
         label = vault.L["kinds"]["file"]
         for n, msg in enumerate(chunk, 1):
             if msg["id"] in unread:
                 name = str(msg["text"]).removeprefix(label).strip()[:120] or label
                 result["questions"].append({"text": vault.L[unread[msg["id"]]].format(name=name), "refs": [n]})
+            elif msg.get("voice") in ("voice_failed", "voice_secret"):
+                name = msg.get("sender") or vault.L["unknown_sender"]
+                result["questions"].append({"text": vault.L[msg["voice"]].format(name=name), "refs": [n]})
         if not result["summary"] and result["questions"]:
             result["summary"] = result["questions"][0]["text"]
 
@@ -585,6 +665,34 @@ class GroupBrainEngine:
         if told:
             self.store.state["reminded_on"] = today
             self.store.save_state()
+
+    def gaps(self) -> list[dict]:
+        return tb_gaps.find(self.store.config, self.outages, self.clock()) if self.outages else []
+
+    def _tell_gaps(self) -> None:
+        """Say once, in the bell, when messages of the archived groups may be missing."""
+        now = self.clock()
+        if not self.mention or 0 <= now - self._gaps_at < GAPS_EVERY_SECONDS:
+            return
+        self._gaps_at = now
+        tz = self.get_tz() if self.get_tz else "Asia/Ho_Chi_Minh"
+
+        def at(ts: float) -> str:
+            t = local_time(ts, tz)
+            return f"{t['time']} {t['date'][8:10]}/{t['date'][5:7]}"
+        for gap in reversed(self.gaps()):
+            told = float(((self.store.config.get("gaps") or {}).get(gap["account_id"]) or {}).get("told") or 0)
+            if gap["to"] <= told or gap["to"] < now - tb_gaps.RING_WITHIN:
+                continue
+            names = ", ".join(" ".join(n.split())[:60] for n in gap["groups"][:5]) + (", ..." if len(gap["groups"]) > 5 else "")
+            if not self.mention(localefmt.chu(
+                    f"Nhóm Zalo có thể thiếu tin từ {at(gap['from'])} đến {at(gap['to'])}. TOHA mất kết nối Zalo lúc đó và Zalo "
+                    f"không gửi lại đủ tin cũ. Bạn mở nhóm trên điện thoại xem lại khoảng này: {names}.",
+                    f"Zalo groups may miss messages from {at(gap['from'])} to {at(gap['to'])}. TOHA was not connected to Zalo then "
+                    f"and Zalo did not send all the old messages again. Please check that time on your phone: {names}."),
+                    f"group-brain-gap:{gap['account_id']}:{int(gap['to'])}"):
+                return
+            self.store.mark_gaps(gap["account_id"], "told", gap["to"])
 
     def _due_box(self) -> dict:
         box = self.store.state.get("due_notice")
@@ -705,6 +813,14 @@ class GroupBrainEngine:
                 return {**done, "waiting": "brain"}         # the next round starts with the other brain
             if not forced and self.ai_paused and self.ai_paused():
                 return {**done, "waiting": "plan"}
+            heard = self._hear_voices(cfg_entry, g, vault, brain_root, chunk)
+            if heard == "wait":
+                g["retry_at"] = self.clock() + VOICE_RETRY_SECONDS
+                self.store.save_state()
+                return {**done, "waiting": "voice"}
+            if heard:       # a message may have been recalled while others were being heard
+                self._archive(cfg_entry, g, vault, brain_root)
+                continue
             res = self._distill(cfg_entry, g, vault, brain_root, chunk, failed)
             done["distilled"] += res["distilled"]
             if not res["ok"]:
@@ -793,6 +909,10 @@ class GroupBrainEngine:
                 self._tell_due()
             except Exception as exc:
                 _log(f"due tasks: {type(exc).__name__}: {exc}")
+            try:
+                self._tell_gaps()
+            except Exception as exc:
+                _log(f"outages: {type(exc).__name__}: {exc}")
             return {"ok": True, "results": results}
         finally:
             self._busy.release()

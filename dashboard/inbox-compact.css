@@ -452,6 +452,11 @@ button.ib-post-go { border: 0; background: none; border-radius: 10px; cursor: po
 /* ---- Stats per account (0.401.0): an account picker and A.I. vs hand replies per account ---- */
 .st-wrap .st-accsel { height: 34px; box-sizing: border-box; max-width: 220px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border);
   background: var(--bg2); color: var(--text1); font: inherit; font-size: 13px; font-weight: 600; }
+/* The bell for a customer left waiting (2026-12-27). */
+.st-waitbell { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; color: var(--text2); }
+.st-waitbell label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.st-waitbell select { height: 34px; box-sizing: border-box; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--bg2); color: var(--text1); font: inherit; font-size: 13px; font-weight: 600; }
 .st-accs .st-acc { padding: 6px 0; }
 .st-acc-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
 .st-acc-h b { font-size: 15px; color: var(--ib-ai-ink); font-variant-numeric: tabular-nums; }

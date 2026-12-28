@@ -610,6 +610,26 @@ async def send_reaction(tk: dict, chat_id: str, msg_id: str, name: str, chat_typ
     return True, ""
 
 
+STICKER_TOOL = "zalo_send_sticker"
+
+
+async def send_sticker(tk: dict, chat_id: str, mood: str, chat_type: str = "private"):
+    """Send one Zalo sticker that says `mood` (toha-zalo `zalo_send_sticker` picks the picture). `(ok, error)`."""
+    import zalo_personal_channel
+    conn = zalo_personal_channel.ket_noi_theo_id(str(tk.get("id") or tk.get("external_id") or ""))
+    if not conn:
+        return False, localefmt.chu("tài khoản Zalo này không còn ở trang Ứng dụng (hoặc đang tắt)",
+                                     "this Zalo account is no longer on the Apps page (or is turned off)")
+    try:
+        d = await zalo_personal_channel._goi(conn, STICKER_TOOL, {
+            "threadId": str(chat_id), "threadType": 1 if str(chat_type or "") == "group" else 0, "mood": str(mood)})
+    except Exception as e:
+        return False, str(e)[:300]
+    if isinstance(d, dict) and d.get("success") is False:
+        return False, str(d.get("error") or d.get("message") or localefmt.chu("Zalo từ chối", "Zalo refused"))[:300]
+    return True, ""
+
+
 # Rename from the inbox (owner, 2026-11-27). A group gets a new name for every member (`group rename`); a person gets
 # the owner's own nickname for them, which only this account sees (`friend alias`), like renaming a contact in Zalo.
 RENAMES = {"group": "title", "private": "alias"}
@@ -1334,7 +1354,7 @@ class Transport:
                                          sender=member if member_turn is not None else "", photos=cu.get("photos"),
                                          called=bool(cu.get("called")))
                         raise
-                    anh = []
+                    anh, sticker = [], ""
                     receipt_row = int(out.get("_zalo_delivery_row_id") or 0) if isinstance(out, dict) else 0
                     if isinstance(out, dict):
                         if out.get("khach_nhan_them"):
@@ -1354,7 +1374,10 @@ class Transport:
                             return
                         if out.get("reaction") and zc._BOTS.get(self.conn_id) is self:
                             await self._react(thread, loai, meta, str(out["reaction"]))
+                        sticker = str(out.get("sticker") or "")
                         if out.get("im_lang"):
+                            if sticker and zc._BOTS.get(self.conn_id) is self:
+                                await self._send_sticker(thread, loai, sticker)
                             self._set_delivery(receipt_row, "cancelled", reason="silent")
                             return
                         cau = str(out.get("text") or "").strip()
@@ -1375,6 +1398,8 @@ class Transport:
                                 self._set_delivery(receipt_row, "accepted")
                             elif not cau:
                                 self._set_delivery(receipt_row, "unknown", reason="image_unconfirmed")
+                        if sticker and sent is not False:
+                            await self._send_sticker(thread, loai, sticker)     # after the words, never instead of them
                         if cau and nhom and self.policy is not None and sent is not False:
                             self.policy.replied(meta, cau)
                     elif receipt_row:
@@ -1412,6 +1437,23 @@ class Transport:
                                       str((meta or {}).get("react_to_cli") or ""))
         if not ok:
             self.last_error = localefmt.chu(f"Thả cảm xúc Zalo lỗi: {err}", f"Zalo reaction failed: {err}")[:300]
+            print(f"[zalo-personal bot {self.conn_id}] {self.last_error}", file=sys.stderr)
+
+    async def _send_sticker(self, thread: str, chat_type: str, mood: str) -> None:
+        """Send the sticker the Agent asked for. An unknown mood, or a chat that just had one: nothing. A failure only
+        shows on the bot card, the turn goes on."""
+        import bot_sticker
+        import zalo_personal_channel as zc
+        if mood not in bot_sticker.MOODS or not bot_sticker.claim(self.conn_id, thread):
+            return
+        bot_name = str(((self.cfg_fn() if self.cfg_fn else {}) or {}).get("name") or "")
+        # Remembered BEFORE sending: the echo may reach the read loop before the call returns.
+        zc.remember_bot_sticker(self.conn_id, thread, bot_name)
+        ok, err = await send_sticker({"id": self.conn_id}, thread, mood, chat_type)
+        if not ok:
+            if not send_uncertain(err):
+                zc.forget_bot_sticker(self.conn_id, thread)
+            self.last_error = localefmt.chu(f"Gửi sticker Zalo lỗi: {err}", f"Zalo sticker failed: {err}")[:300]
             print(f"[zalo-personal bot {self.conn_id}] {self.last_error}", file=sys.stderr)
 
     @staticmethod

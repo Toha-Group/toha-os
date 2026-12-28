@@ -210,7 +210,7 @@ check("only the test suite's flag skips the real wait (other tests drive live bo
       '_reply_sleep = _no_reply_sleep if os.environ.get("TOHA_NO_REPLY_DELAY") == "1" else asyncio.sleep' in rt_src
       and '"TOHA_NO_REPLY_DELAY"' not in (SERVER / "main.py").read_text(encoding="utf-8"))
 check("the wait sits before the stale-turn check (a customer writing again gets one answer)",
-      rt_src.index("await _pace_reply(") < rt_src.index("if not loi_ky_thuat and dap and _luot_cu(meta):"))
+      rt_src.index("await _pace_reply(") < rt_src.index("if not loi_ky_thuat and (dap or sticker) and _luot_cu(meta):"))
 main_src = (SERVER / "main.py").read_text(encoding="utf-8")
 check("create route takes the field",
       'reply_delay_s: str = Form("")' in main_src and '"reply_delay_s": reply_delay_s' in main_src)

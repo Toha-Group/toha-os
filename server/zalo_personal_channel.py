@@ -971,6 +971,24 @@ def history_path(conn: dict) -> str:
     return os.path.join(home, *HISTORY_FILE)
 
 
+def outages(conn_id: str) -> List[tuple]:
+    """The times (from, to), in seconds, this account was not connected and Zalo's replay did not cover: a message from
+    then may be missing here. toha-zalo writes them down (sync-log.js), next to the history file."""
+    import os
+    conn = ket_noi_theo_id(conn_id)
+    if not conn:
+        return []
+    try:
+        with open(os.path.join(os.path.dirname(history_path(conn)), "sync-state.json"), encoding="utf-8") as f:
+            gaps = json.load(f).get("gaps") or []
+        return [(g["from"] / 1000, g["to"] / 1000) for g in gaps if not g.get("recovered")]
+    except FileNotFoundError:
+        return []           # never connected yet
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as e:
+        print(f"[zalo-personal] sync log not read: {type(e).__name__}", file=sys.stderr)
+        return []
+
+
 def _is_dm(msg: dict, names: dict) -> bool:
     kind = str(_lay(msg, "threadType", "thread_type", mac_dinh="") or "").strip().lower()
     if kind:
@@ -1409,6 +1427,17 @@ def _ghi_lo(conn: dict, tin: list, ten: dict) -> tuple:
             continue
         if ev["sender_type"] == "human":
             _hoc_danh_tinh(conn["id"], m)
+            bot = _bot_sticker_echo(conn["id"], ev["external_chat_id"]) if ev.get("message_type") == "sticker" else None
+            if bot is not None:
+                # The bot's own sticker: this echo IS its inbox row (nothing was written when it was sent). Before the
+                # checks below, which would read it as a link card's echo or as the owner stepping in.
+                kq = conversations.ghi_su_kien(dict(ev, sender_type="ai", sender_name=bot, text="[sticker]"))
+                if kq.get("ok"):
+                    if kq.get("trung"):
+                        trung += 1
+                    else:
+                        moi += 1
+                continue
             # Tin chủ gửi đi. Tiếng vọng của câu BOT vừa gửi thì bỏ (bot đã tự ghi câu đó vào
             # Hộp thư, ghi thêm lần nữa là hiện hai lần, lần hai mang nhãn "người thật"). Còn
             # lại là chủ tự tay nhắn: nhớ giờ để bot nhường cuộc chat đó.
@@ -2466,6 +2495,42 @@ def _bot_reaction_echo(conn_id: str, thread: str, reaction) -> Optional[str]:
             return bot or "Bot"
     _BOT_REACTIONS[key] = items
     return None
+
+
+_BOT_STICKERS: Dict[tuple, list] = {}      # (account, chat) -> [(time, bot name)] stickers the bot sent, oldest first
+
+
+def remember_bot_sticker(conn_id: str, thread: str, bot_name: str) -> None:
+    """The bot is about to send a sticker: remember it, so its echo is filed as the bot's. Taken for the owner typing
+    by hand, it would make the bot go quiet in that chat."""
+    key = (str(conn_id), str(thread))
+    now = time.time()
+    items = [x for x in _BOT_STICKERS.get(key, []) if now - x[0] < ECHO_TTL]
+    items.append((now, str(bot_name or "")))
+    _BOT_STICKERS[key] = items[-20:]
+    if len(_BOT_STICKERS) > 500:
+        for k in list(_BOT_STICKERS)[:250]:
+            _BOT_STICKERS.pop(k, None)
+
+
+def forget_bot_sticker(conn_id: str, thread: str) -> None:
+    """The sticker `remember_bot_sticker` just remembered surely did not go out: the next one is not its echo."""
+    items = _BOT_STICKERS.get((str(conn_id), str(thread)))
+    if items:
+        items.pop()
+
+
+def _bot_sticker_echo(conn_id: str, thread: str) -> Optional[str]:
+    """The bot's name when a sticker of this account is one the bot just sent (used up), else None."""
+    key = (str(conn_id), str(thread))
+    now = time.time()
+    items = [x for x in _BOT_STICKERS.get(key, []) if now - x[0] < ECHO_TTL]
+    bot = items.pop(0)[1] or "Bot" if items else None
+    if items:
+        _BOT_STICKERS[key] = items
+    else:
+        _BOT_STICKERS.pop(key, None)
+    return bot
 
 
 def forget_sent_images(conn_id: str, thread: str, count: int = 1) -> None:

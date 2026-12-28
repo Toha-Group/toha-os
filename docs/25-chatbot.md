@@ -586,6 +586,17 @@ TOHA chỉ gửi khi đủ các điều kiện:
 
 Ảnh không qua được điều kiện thì cú pháp ảnh ở lại nguyên trong câu chữ, để bạn thấy trong Hộp thư bot đã định gửi gì. TOHA **không** tự đính kèm file nào bot vừa tạo ra: người đang lái bot là khách lạ, nên chỉ ảnh mà Agent chủ động gọi tên mới đi.
 
+## Bot gửi sticker Zalo
+
+Trên **Zalo cá nhân**, bot gửi được sticker Zalo thật, cả chat riêng lẫn nhóm. Không phải bật gì. Bot gửi khi khách nhờ, hoặc khi không khí đang vui, thân (chào hỏi, cảm ơn, chúc mừng). Muốn dùng nhiều, ít hay không dùng thì ghi vào hướng dẫn của Agent, ví dụ "không gửi sticker".
+
+- **Tối đa một sticker mỗi 3 phút trong một cuộc chat.**
+- Khách phàn nàn, buồn hay đang bàn chuyện nghiêm túc thì bot được dặn không gửi, và khách hỏi thì phải trả lời bằng chữ.
+- Cuộc chat đang **chờ bạn duyệt** câu trả lời thì không có sticker, vì sticker không nằm trong bản nháp để bạn duyệt.
+- Người thật đã tiếp quản cuộc chat, hoặc khách nhắn thêm lúc bot đang soạn, thì sticker cũng không gửi.
+- Hộp thư ghi "Đã gửi một nhãn dán", tính là lời của bot.
+- Gửi lỗi thì khách không thấy gì khác lạ, lỗi hiện trên thẻ bot.
+
 ## Bot nói như người, không lộ trạng thái máy
 
 Bot chuyên trách **không hiện một dòng trạng thái nào của TOHA** cho người đang nhắn với nó. Đây là điểm khác hẳn bot TOHA chính của bạn (bot đó vẫn hiện đầy đủ, xem [Telegram](11-telegram.md) - chủ máy thì cần nhìn thấy TOHA đang chạy tới đâu).

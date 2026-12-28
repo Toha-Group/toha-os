@@ -108,6 +108,7 @@ _CONCEPT_ROWS = [
     ("tra loi|phan hoi|reply|respond", "reply"),
     ("nhac den|mention", "mention"),
     ("cam xuc|tha tim|reaction|react", "reaction"),
+    ("nhan dan|sticker", "sticker"),
     ("nguoi theo doi|follower|followers", "follower"),
     ("email|e mail|thu dien tu|mail|gmail", "email mail message"),
     ("ban tin|newsletter", "newsletter"),

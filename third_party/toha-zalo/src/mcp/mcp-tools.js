@@ -1,7 +1,7 @@
 /**
  * MCP tool registrations for Zalo message access and sending.
- * Registers 16 tools: zalo_get_messages, zalo_get_history, zalo_search_history, zalo_send_message,
- * zalo_send_link, zalo_send_typing, zalo_send_file, zalo_add_reaction, zalo_list_threads, zalo_search_threads, zalo_mark_read, zalo_view_media,
+ * Registers 17 tools: zalo_get_messages, zalo_get_history, zalo_search_history, zalo_send_message,
+ * zalo_send_link, zalo_send_typing, zalo_send_file, zalo_send_sticker, zalo_add_reaction, zalo_list_threads, zalo_search_threads, zalo_mark_read, zalo_view_media,
  * zalo_get_group_joins, zalo_list_join_requests, zalo_review_join_requests, zalo_get_labels.
  */
 
@@ -14,6 +14,7 @@ import { REACTIONS, reactToMessage } from "./reactions.js";
 import { MAX_FILES_PER_SEND, sendFileFromOutbox } from "./send-file.js";
 import { buildQuote } from "./reply-quote.js";
 import { sendLinkCard } from "./send-link.js";
+import { sendStickerByMood, STICKER_MOODS } from "./send-sticker.js";
 import { OUTBOX_DIR } from "../core/send-files.js";
 import { getApi, isLoggedIn } from "../core/zalo-client.js";
 import { pickBest } from "../utils/name-match.js";
@@ -302,6 +303,42 @@ export function registerTools(server, api, buffer, filter, config, nameCache, hi
                 return ok(await sendFileFromOutbox(live(), args));
             } catch (e) {
                 console.error("[mcp-tools] zalo_send_file error:", e.message);
+                return err(e.message);
+            }
+        },
+    );
+
+    // --- zalo_send_sticker ---
+    server.registerTool(
+        "zalo_send_sticker",
+        {
+            title: "Send Zalo Sticker",
+            description:
+                "Send ONE real Zalo sticker to a thread, picked by mood or by a few words. The contact sees it at once and " +
+                "it cannot be edited. A sticker never replaces an answer the contact is waiting for. " +
+                "threadType: 0=DM(User), 1=Group.",
+            inputSchema: z.object({
+                threadId: z.string().describe("Thread ID to send to"),
+                mood: z.enum(Object.keys(STICKER_MOODS)).optional().describe("What the sticker should say"),
+                keyword: z
+                    .string()
+                    .max(80)
+                    .optional()
+                    .describe("Optional words to look for first (Vietnamese works best); the mood is the fallback"),
+                threadType: z
+                    .number()
+                    .int()
+                    .min(0)
+                    .max(1)
+                    .default(THREAD_USER)
+                    .describe("Thread type: 0=DM(User), 1=Group"),
+            }),
+        },
+        async (args) => {
+            try {
+                return ok(await sendStickerByMood(live(), args));
+            } catch (e) {
+                console.error("[mcp-tools] zalo_send_sticker error:", e.message);
                 return err(e.message);
             }
         },
